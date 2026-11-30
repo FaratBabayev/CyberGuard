@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from backend.app.config import Settings, load_settings
 from backend.app.errors import register_error_handlers
 from backend.app.logging_config import configure_logging
-from backend.app.routes import health
+from backend.app.routes import analyses, health
 
 logger = logging.getLogger("cyberguard.app")
 
@@ -32,6 +32,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     app.state.settings = settings
     register_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(analyses.router)
 
     logger.info("CyberGuard backend started")
     return app
