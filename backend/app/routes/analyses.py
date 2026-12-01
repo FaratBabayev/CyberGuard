@@ -1,16 +1,19 @@
-"""POST /api/v1/analyses (FR-01 backend, FR-03 to FR-05, FR-16): validate one uploaded log file.
+"""POST /api/v1/analyses (FR-01 backend, FR-03 to FR-05, FR-16): validate, parse and store one log file.
 
 The route takes the raw Request instead of a File(...) parameter. FastAPI reads the whole
 body before running the route when a File parameter is declared, so the Content-Length check
 would come too late. Here the header is checked first, then the form is read.
 """
 import logging
+from datetime import datetime, timezone
+from functools import partial
 
 from fastapi import APIRouter, Request
 from starlette.datastructures import UploadFile  # the class the form parser returns
 
 from backend.app.errors import ApiError
 from backend.app.responses import success_response
+from backend.app.services.analysis_service import save_parsed_upload
 from backend.app.services.upload_service import UploadLimits, handle_upload
 from backend.app.services.upload_validator import check_declared_length
 
@@ -43,15 +46,7 @@ async def _read_file_field(request: Request) -> UploadFile:
     return file
 
 
-def _validated_summary(temp_path, original_name: str, size_bytes: int) -> dict:
-    """The data for a 202: the file is valid but not parsed yet (parsing arrives in Phase 4)."""
-    return {
-        "originalFilename": original_name,
-        "sizeBytes": size_bytes,
-    }
-
-
-@router.post("/analyses", status_code=202, openapi_extra={"requestBody": UPLOAD_REQUEST_BODY})
+@router.post("/analyses", status_code=201, openapi_extra={"requestBody": UPLOAD_REQUEST_BODY})
 async def create_analysis(request: Request):
     settings = request.app.state.settings
     limits = UploadLimits(
@@ -59,12 +54,18 @@ async def create_analysis(request: Request):
         max_mb=settings.max_upload_mb,
         upload_dir=settings.upload_dir,
     )
+    # The year for syslog lines (which have none) is the year of the upload.
+    process = partial(
+        save_parsed_upload,
+        database_url=settings.database_url,
+        upload_year=datetime.now(timezone.utc).year,
+    )
     try:
         # Early check: reject a clearly oversized request before the body is read.
         check_declared_length(request.headers.get("content-length"),
                               limits.max_bytes, limits.max_mb)
         file = await _read_file_field(request)
-        data = await handle_upload(file, limits, _validated_summary)
+        data = await handle_upload(file, limits, process)
     except ApiError as error:
         # Log the reason code only: no filename and no file content.
         logger.warning("Upload rejected (%s)", error.code)
@@ -72,6 +73,7 @@ async def create_analysis(request: Request):
 
     return success_response(
         data,
-        "The file passed validation. Parsing is not available yet; it will be added in a later phase.",
-        status_code=202,
+        "The file was parsed and the analysis was saved.",
+        status_code=201,
     )
+
