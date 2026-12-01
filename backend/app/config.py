@@ -13,6 +13,8 @@ from dotenv import dotenv_values
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ENV_FILE = PROJECT_ROOT / ".env"
 DEFAULT_LOG_DIR = PROJECT_ROOT / "logs"
+DEFAULT_UPLOAD_DIR = PROJECT_ROOT / "uploads" / "tmp"
+DEFAULT_MAX_UPLOAD_MB = 5
 ALLOWED_LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 POSTGRES_URL_PREFIXES = ("postgresql://", "postgres://")
 
@@ -27,6 +29,13 @@ class Settings:
     test_database_url: Optional[str] = field(default=None, repr=False)
     log_dir: Path = DEFAULT_LOG_DIR
     log_level: str = "INFO"
+    max_upload_mb: int = DEFAULT_MAX_UPLOAD_MB
+    upload_dir: Path = DEFAULT_UPLOAD_DIR
+
+    @property
+    def max_upload_bytes(self) -> int:
+        """Upload limit in bytes (D-13: 5 x 1024 x 1024 when MAX_UPLOAD_MB is 5)."""
+        return self.max_upload_mb * 1024 * 1024
 
 
 def _clean(values: Mapping[str, Optional[str]], name: str) -> Optional[str]:
@@ -74,9 +83,26 @@ def load_settings(
     log_dir_value = _clean(values, "LOG_DIR")
     log_dir = Path(log_dir_value) if log_dir_value else DEFAULT_LOG_DIR
 
+    max_upload_mb = _positive_int(values, "MAX_UPLOAD_MB", DEFAULT_MAX_UPLOAD_MB)
+
+    upload_dir_value = _clean(values, "UPLOAD_DIR")
+    upload_dir = Path(upload_dir_value) if upload_dir_value else DEFAULT_UPLOAD_DIR
+
     return Settings(
         database_url=database_url,
         test_database_url=_clean(values, "TEST_DATABASE_URL"),
         log_dir=log_dir,
         log_level=log_level,
+        max_upload_mb=max_upload_mb,
+        upload_dir=upload_dir,
     )
+
+
+def _positive_int(values: Mapping[str, Optional[str]], name: str, default: int) -> int:
+    """Read a whole number greater than zero, or use the default when it is not set."""
+    raw = _clean(values, name)
+    if raw is None:
+        return default
+    if not raw.isdigit() or int(raw) < 1:
+        raise ConfigError(f"{name} must be a whole number greater than 0.")
+    return int(raw)

@@ -56,6 +56,21 @@ def test_database_url_must_be_postgres():
         load_settings(env_file=None, environ={"DATABASE_URL": "mysql://user@host/db"})
 
 
+def test_upload_limit_defaults_to_five_mb_in_bytes():
+    settings = load_settings(env_file=None, environ={"DATABASE_URL": VALID_URL})
+    assert settings.max_upload_mb == 5
+    assert settings.max_upload_bytes == 5 * 1024 * 1024
+
+
+def test_upload_limit_can_be_set_and_rejects_bad_values():
+    settings = load_settings(env_file=None, environ={"DATABASE_URL": VALID_URL, "MAX_UPLOAD_MB": "2"})
+    assert settings.max_upload_bytes == 2 * 1024 * 1024
+
+    for bad in ("0", "-1", "five"):
+        with pytest.raises(ConfigError, match="MAX_UPLOAD_MB"):
+            load_settings(env_file=None, environ={"DATABASE_URL": VALID_URL, "MAX_UPLOAD_MB": bad})
+
+
 def test_settings_repr_hides_database_password():
     settings = load_settings(env_file=None, environ={"DATABASE_URL": VALID_URL})
     assert "secret-pass-123" not in repr(settings)
