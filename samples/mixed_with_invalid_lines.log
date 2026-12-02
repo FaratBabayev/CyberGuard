@@ -1,0 +1,13 @@
+Jan 10 10:00:01 web01 sshd[3001]: Accepted password for alice from 192.0.2.10 port 50001 ssh2
+this line is not a log entry at all
+2026-01-10 10:00:05 INFO [payment] Order 2001 processed
+203.0.113.5 - - [10/Jan/2026:10:00:06 +0000] "GET /index.html HTTP/1.1" 200 1024
+Jan 10 10:00:07 web01 sshd[3004]: Connection closed by 192.0.2.10 port 50001
+2026-01-10 10:00:08 ERROR payment missing brackets
+Feb 30 10:00:09 web01 sshd[3006]: Failed password for zed from 198.51.100.200 port 22 ssh2
+2026-01-10 10:00:10 ERROR [payment] Connection to database timed out (code 1042)
+Jan 10 10:00:11 web01 sshd[3008]: Failed password for zed from 999.1.1.1 port 22 ssh2
+203.0.113.5 - - [10/Xyz/2026:10:00:12 +0000] "GET /api HTTP/1.1" 200 12
+
+Jan 10 10:00:14 web01 sshd[3012]: Failed password for mallory from 192.0.2.99 port 45500 ssh2
+203.0.113.9 - - [10/Jan/2026:10:00:15 +0000] "POST /api/login HTTP/1.1" 401 88

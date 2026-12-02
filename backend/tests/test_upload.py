@@ -1,7 +1,6 @@
-"""Tests for POST /api/v1/analyses: validation and temporary-file cleanup (Phase 3).
+"""Tests for POST /api/v1/analyses: validation, temporary storage and cleanup (Phases 3 and 4).
 
-None of these tests need a database. The Phase 3 endpoint validates the upload and
-returns 202 without reading from or writing to PostgreSQL.
+Tests that need a stored analysis use TEST_DATABASE_URL. The others never reach the database.
 """
 import asyncio
 import io
@@ -15,16 +14,25 @@ from backend.app.config import Settings
 from backend.app.main import create_app
 from backend.app.services.upload_service import UploadLimits, handle_upload
 from backend.app.services.upload_validator import sanitize_filename
+from database.init_db import apply_schema
 
-# The Phase 3 endpoint never connects to a database, so this URL is never used.
-DATABASE_URL = "postgresql://unused@127.0.0.1:1/cyberguard_test"
+# Used only by tests that must not reach the database (rejected before saving, or no database).
+UNUSED_DATABASE_URL = "postgresql://unused@127.0.0.1:1/cyberguard_test"
 FIVE_MB = 5 * 1024 * 1024
-VALID_LINE = b"Jan 10 10:00:01 web01 sshd: a valid log line\n"
+# A line the Phase 4 parser recognizes (authentication format).
+VALID_LINE = b"Jan 10 10:00:01 web01 sshd[1]: Failed password for alice from 203.0.113.9 port 22 ssh2\n"
 
 
-def _client(tmp_path: Path) -> TestClient:
+@pytest.fixture
+def db_url(empty_test_schema: str) -> str:
+    """The test database with all tables created and empty."""
+    apply_schema(empty_test_schema)
+    return empty_test_schema
+
+
+def _client(tmp_path: Path, database_url: str = UNUSED_DATABASE_URL) -> TestClient:
     settings = Settings(
-        database_url=DATABASE_URL,
+        database_url=database_url,
         log_dir=tmp_path / "logs",
         upload_dir=tmp_path / "tmp",
     )
@@ -46,10 +54,10 @@ def _temp_files(tmp_path: Path) -> list:
 # --- Extension (FR-02a) ---
 
 @pytest.mark.parametrize("filename", ["auth.log", "app.txt", "UPPER.LOG", "Mixed.Txt"])
-def test_log_and_txt_extensions_are_accepted(tmp_path: Path, filename: str):
-    response = _post(_client(tmp_path), filename, VALID_LINE)
+def test_log_and_txt_extensions_are_accepted(tmp_path: Path, db_url: str, filename: str):
+    response = _post(_client(tmp_path, db_url), filename, VALID_LINE)
 
-    assert response.status_code == 202
+    assert response.status_code == 201
     assert response.json()["data"]["originalFilename"] == filename
 
 
@@ -66,13 +74,15 @@ def test_other_extensions_are_rejected_with_reason(tmp_path: Path, filename: str
 
 # --- Size (FR-02b, D-13) ---
 
-def test_exactly_five_mb_is_accepted(tmp_path: Path):
-    content = b"a" * FIVE_MB
+def test_exactly_five_mb_is_accepted(tmp_path: Path, db_url: str):
+    # Whole valid lines, padded to exactly 5 MB. The padding is one unrecognized line.
+    content = VALID_LINE * (FIVE_MB // len(VALID_LINE))
+    content += b"x" * (FIVE_MB - len(content))
     assert len(content) == FIVE_MB
 
-    response = _post(_client(tmp_path), "big.log", content)
+    response = _post(_client(tmp_path, db_url), "big.log", content)
 
-    assert response.status_code == 202
+    assert response.status_code == 201
     assert response.json()["data"]["sizeBytes"] == FIVE_MB
 
 
@@ -128,19 +138,47 @@ def test_invalid_utf8_is_rejected(tmp_path: Path):
     assert response.json()["error"]["code"] == "NOT_TEXT_FILE"
 
 
-def test_utf8_with_byte_order_mark_is_accepted(tmp_path: Path):
-    response = _post(_client(tmp_path), "bom.log", b"\xef\xbb\xbf" + VALID_LINE)
+def test_utf8_with_byte_order_mark_is_accepted(tmp_path: Path, db_url: str):
+    response = _post(_client(tmp_path, db_url), "bom.log", b"\xef\xbb\xbf" + VALID_LINE)
 
-    assert response.status_code == 202
-    assert response.json()["data"]["sizeBytes"] == len(b"\xef\xbb\xbf" + VALID_LINE)
+    assert response.status_code == 201
+    assert response.json()["data"]["parsedEvents"] == 1
+
+
+def test_file_with_no_recognized_lines_is_rejected_with_422(tmp_path: Path):
+    response = _post(_client(tmp_path), "garbage.log", b"hello\nthis is not a log\n")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "NO_RECOGNIZABLE_EVENTS"
+    assert _temp_files(tmp_path) == []
+
+
+def test_database_unavailable_returns_503_and_leaves_no_temp_file(tmp_path: Path):
+    response = _post(_client(tmp_path, UNUSED_DATABASE_URL), "ok.log", VALID_LINE)
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "DATABASE_UNAVAILABLE"
+    assert _temp_files(tmp_path) == []
+
+
+def test_response_gives_analysis_id_and_counts(tmp_path: Path, db_url: str):
+    content = VALID_LINE + b"not a log line\n" + VALID_LINE
+    data = _post(_client(tmp_path, db_url), "two.log", content).json()["data"]
+
+    assert isinstance(data["analysisId"], int)
+    assert data["status"] == "completed"
+    assert data["totalLines"] == 3
+    assert data["parsedEvents"] == 2
+    assert data["skippedLines"] == 1
+    assert data["skippedLineNumbers"] == [2]
 
 
 # --- Filename safety ---
 
-def test_path_traversal_filename_is_stored_as_plain_name(tmp_path: Path):
-    response = _post(_client(tmp_path), "../../evil.log", VALID_LINE)
+def test_path_traversal_filename_is_stored_as_plain_name(tmp_path: Path, db_url: str):
+    response = _post(_client(tmp_path, db_url), "../../evil.log", VALID_LINE)
 
-    assert response.status_code == 202
+    assert response.status_code == 201
     assert response.json()["data"]["originalFilename"] == "evil.log"
     assert _temp_files(tmp_path) == []
 
@@ -193,15 +231,15 @@ def test_openapi_declares_file_picker_for_upload_endpoint(tmp_path: Path):
 
 # --- Temporary folder cleanup (FR-16) ---
 
-def test_temp_folder_is_empty_after_success(tmp_path: Path):
-    _post(_client(tmp_path), "ok.log", VALID_LINE)
+def test_temp_folder_is_empty_after_success(tmp_path: Path, db_url: str):
+    _post(_client(tmp_path, db_url), "ok.log", VALID_LINE)
 
     assert _temp_files(tmp_path) == []
 
 
 def test_temp_file_is_deleted_when_processing_fails(tmp_path: Path):
     def fail(temp_path: Path, original_name: str, size: int):
-        raise RuntimeError("simulated failure")
+        raise RuntimeError("simulated parser failure")
 
     limits = UploadLimits(max_bytes=FIVE_MB, max_mb=5, upload_dir=tmp_path / "tmp")
     upload = UploadFile(file=io.BytesIO(VALID_LINE), filename="ok.log")
@@ -219,6 +257,8 @@ def test_each_failure_kind_leaves_temp_folder_empty(tmp_path: Path):
         ("empty.log", b""),
         ("binary.log", b"\x00\x01\x02"),
         ("too-big.log", b"a" * (FIVE_MB + 1)),
+        ("garbage.log", b"no events here\n"),
+        ("db-down.log", VALID_LINE),  # uses UNUSED_DATABASE_URL, so the save fails
     ]
     for filename, content in cases:
         assert _post(client, filename, content).status_code >= 400

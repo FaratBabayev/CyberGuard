@@ -1,0 +1,21 @@
+2026-01-10 09:55:00 INFO [auth] Service started
+2026-01-10 09:55:02 INFO [payment] Worker pool initialised with 4 workers
+2026-01-10 09:58:30 INFO [inventory] Nightly sync completed
+2026-01-10 10:00:00 WARN [inventory] Stock sync is slower than usual
+2026-01-10 10:01:20 INFO [payment] Order 1001 processed
+2026-01-10 10:04:10 INFO [payment] Order 1002 processed
+2026-01-10 10:12:45 WARN [auth] Password expiry notice queued for 3 accounts
+2026-01-10 10:20:31 INFO [payment] Order 1003 processed
+2026-01-10 10:26:00 INFO [inventory] Cache refreshed
+2026-01-10 10:30:05 ERROR [payment] Connection to database timed out (code 1042)
+2026-01-10 10:31:10 ERROR [payment] Connection to database timed out (code 1042)
+2026-01-10 10:32:20 ERROR [payment] Connection to database timed out (code 1042)
+2026-01-10 10:33:00 ERROR [payment] Connection to database timed out (code 1042)
+2026-01-10 10:34:15 ERROR [payment] Connection to database timed out (code 1042)
+2026-01-10 10:35:02 ERROR [payment] Connection to database timed out (code 1042)
+2026-01-10 10:40:00 ERROR [inventory] Unexpected null value for product 88
+2026-01-10 10:41:00 ERROR [inventory] Unexpected null value for product 91
+2026-01-10 10:50:00 CRITICAL [auth] Certificate store is unreadable
+2026-01-10 11:00:00 INFO [payment] Order 1004 processed
+2026-01-10 11:05:00 WARN [payment] Retry scheduled for order 1004
+2026-01-10 11:10:00 INFO [auth] Service healthy

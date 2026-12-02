@@ -29,10 +29,16 @@ CREATE TABLE IF NOT EXISTS parsed_events (
     username      TEXT,                 -- stored locally only; never sent to Gemini (CLAUDE.md)
     source_ip     TEXT,
     endpoint      TEXT,                 -- web server lines only (FR-06c)
+    http_method   TEXT,                 -- web server lines only (FR-05)
     http_status   INTEGER CHECK (http_status BETWEEN 100 AND 599),
-    message       TEXT,                 -- parsed message, with no raw line
+    component     TEXT,                 -- application log lines only, e.g. "payment"
+    message       TEXT,                 -- extracted message text, never the whole raw line
     is_suspicious BOOLEAN NOT NULL DEFAULT FALSE  -- set by detection rules (FR-07)
 );
+
+-- Upgrade path for databases created before Phase 4 (CREATE TABLE above is skipped then).
+ALTER TABLE parsed_events ADD COLUMN IF NOT EXISTS http_method TEXT;
+ALTER TABLE parsed_events ADD COLUMN IF NOT EXISTS component TEXT;
 
 -- One row per detected incident (FR-07, FR-08). Types are the four from decision D-09.
 CREATE TABLE IF NOT EXISTS incidents (
