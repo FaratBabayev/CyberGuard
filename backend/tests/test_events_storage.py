@@ -113,3 +113,55 @@ def test_generated_five_mb_file_is_saved_in_reasonable_time(db_url: str, tmp_pat
     assert _scalar(db_url, f"SELECT count(*) FROM parsed_events WHERE analysis_id = {result['analysisId']}") == expected
     assert elapsed < 60, f"save took {elapsed:.1f} s"
 
+
+# --- Detection results (Phase 5) ---
+
+def test_incidents_evidence_and_suspicious_flags_are_saved(db_url: str):
+    result = _save(SAMPLES / "auth_sample.log", "auth.log", db_url)
+    analysis_id = result["analysisId"]
+
+    incidents = _scalar(db_url, f"SELECT count(*) FROM incidents WHERE analysis_id = {analysis_id}")
+    assert incidents == 3
+    # Evidence links: 6 (burst A) + 7 (success-after-failures: 6 failures + the success) + 52 (burst B)
+    links = _scalar(db_url, f"""
+        SELECT count(*) FROM incident_events ie JOIN incidents i ON i.id = ie.incident_id
+        WHERE i.analysis_id = {analysis_id}""")
+    assert links == 65
+    # Distinct suspicious events: 6 + 1 + 52 = 59. The other 15 stay non-suspicious (FR-07).
+    assert _scalar(db_url, f"SELECT count(*) FROM parsed_events WHERE analysis_id = {analysis_id} AND is_suspicious") == 59
+    assert _scalar(db_url, f"SELECT count(*) FROM parsed_events WHERE analysis_id = {analysis_id} AND NOT is_suspicious") == 15
+    assert result["suspiciousEvents"] == 59
+    assert result["incidentCount"] == 3
+    assert result["incidentCounts"] == {"Low": 1, "Medium": 0, "High": 0, "Critical": 2}
+
+
+def test_incident_rows_have_status_open_window_and_structured_evidence(db_url: str):
+    result = _save(SAMPLES / "auth_sample.log", "auth.log", db_url)
+    rows = _scalar(db_url, f"""
+        SELECT json_agg(json_build_object('status', status, 'type', incident_type,
+                                          'evidence', evidence, 'window_start', window_start,
+                                          'window_end', window_end, 'created_at', created_at))::text
+        FROM incidents WHERE analysis_id = {result['analysisId']}""")
+    rows = json.loads(rows)
+    assert {row["status"] for row in rows} == {"Open"}
+    assert all(row["window_start"] and row["window_end"] and row["created_at"] for row in rows)
+    evidence_text = " ".join(row["evidence"] for row in rows)
+    assert '"rule"' in evidence_text
+    assert "alice" not in evidence_text  # usernames never appear in the evidence summary
+
+
+def test_critical_incidents_can_be_found_by_severity(db_url: str):
+    result = _save(SAMPLES / "auth_sample.log", "auth.log", db_url)
+    found = _scalar(db_url, f"""
+        SELECT json_agg(id ORDER BY id)::text FROM incidents
+        WHERE severity = 'Critical' AND analysis_id = {result['analysisId']}""")
+    assert sorted(json.loads(found)) == sorted(result["criticalIncidentIds"])
+    assert len(result["criticalIncidentIds"]) == 2
+
+
+def test_file_without_incidents_has_no_flags(db_url: str):
+    result = _save(SAMPLES / "mixed_with_invalid_lines.log", "mixed.log", db_url)
+
+    assert result["incidentCount"] == 0
+    assert result["suspiciousEvents"] == 0
+    assert _scalar(db_url, f"SELECT count(*) FROM parsed_events WHERE analysis_id = {result['analysisId']} AND is_suspicious") == 0

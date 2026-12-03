@@ -16,9 +16,22 @@ The formats are described in `docs/LOG_FORMATS.md`. All syslog lines are dated 1
 | `web_access_sample.log` | 26 | 26 | 0 |
 | `mixed_with_invalid_lines.log` | 13 | 6 | 6 (line numbers 2, 5, 6, 7, 9, 10) |
 
-## Design notes
+## Phase 5 expected detections (verified by tests)
 
-Each file is designed so the detection rules (FR-06a to FR-06d) have something to find, next to normal background traffic that must not trigger anything.
+The expectations below were checked against the detection rules in `backend/tests/test_detection.py`. The sample files were not changed, and no expectation was adjusted.
+
+| File | Incidents | Suspicious events |
+|---|---|---|
+| `auth_sample.log` | 3: FAILED_LOGIN_BURST from 198.51.100.23 (Low, 6); LOGIN_SUCCESS_AFTER_FAILURES from 198.51.100.23 (Critical, 6); FAILED_LOGIN_BURST from 203.0.113.77 (Critical, 52) | 59 (6 + 52 failures, plus the 1 success) |
+| `app_error_sample.log` | 1: REPEATED_APP_ERROR in `payment` (Low, 6) | 6 |
+| `web_access_sample.log` | 1: REPEATED_SERVER_ERROR on `/api/orders` (Low, 5) | 5 |
+| `mixed_with_invalid_lines.log` | none | 0 |
+
+Each FR-06a and FR-06d incident for the same IP is a separate incident. The 6 failures are part of both, but the success adds one more suspicious event.
+
+The explanations below describe the design of each file.
+
+### Design notes (Phase 4 and 5)
 
 ### `auth_sample.log`
 
@@ -29,7 +42,7 @@ Each file is designed so the detection rules (FR-06a to FR-06d) have something t
 
 ### `app_error_sample.log`
 
-- **Repeated application error (FR-06b), Low:** `Connection to database timed out (code 1042)` appears 6 times between 10:30:05 and 10:35:02 (under 5 minutes). This is an exact repeat here.
+- **Repeated application error (FR-06b), Low:** `Connection to database timed out (code 1042)` appears 6 times between 10:30:05 and 10:35:02 (under 5 minutes). This is an exact repeat here. Normalization of messages is a Phase 5 task.
 - **No incident:** the two `Unexpected null value ... product N` lines differ in the product number and are only 2 in total. The `CRITICAL` line and the INFO and WARN lines are single events.
 
 ### `web_access_sample.log`
