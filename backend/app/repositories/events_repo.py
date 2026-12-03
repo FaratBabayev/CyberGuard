@@ -1,5 +1,5 @@
 """SQL for the parsed_events table. Only extracted fields are stored, never raw lines (FR-16)."""
-from typing import Iterable, Tuple
+from typing import Dict, Iterable, Sequence, Tuple
 
 import psycopg
 
@@ -31,3 +31,18 @@ def insert_events(connection: psycopg.Connection, analysis_id: int,
         cursor.executemany(INSERT_EVENT_SQL, rows)
     return len(rows)
 
+
+def fetch_event_ids_by_line(connection: psycopg.Connection, analysis_id: int) -> Dict[int, int]:
+    """Map line_number to parsed_events.id for one analysis."""
+    rows = connection.execute(
+        "SELECT line_number, id FROM parsed_events WHERE analysis_id = %s", (analysis_id,)
+    ).fetchall()
+    return {int(line_number): int(event_id) for line_number, event_id in rows}
+
+
+def mark_suspicious(connection: psycopg.Connection, event_ids: Sequence[int]) -> None:
+    """Set is_suspicious = true for the given events (FR-07)."""
+    if event_ids:
+        connection.execute(
+            "UPDATE parsed_events SET is_suspicious = TRUE WHERE id = ANY(%s)", (list(event_ids),)
+        )
