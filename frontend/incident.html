@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>CyberGuard — Incident details</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">CyberGuard</a>
+      <nav aria-label="Main">
+        <a href="index.html">Dashboard</a>
+        <a href="analyses.html">Analysis history</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <p><a href="index.html">&larr; Back to dashboard</a></p>
+    <div id="incident-message" aria-live="polite"></div>
+
+    <section id="incident-section" class="panel" hidden>
+      <div class="title-row">
+        <h1 id="incident-title">Incident</h1>
+        <div id="incident-badges" class="badges"></div>
+      </div>
+      <dl id="incident-fields" class="fields"></dl>
+      <p class="muted small-text">
+        <strong>Peak count</strong> is the highest number of matching events inside one time window; it decides the severity.
+        <strong>Evidence count</strong> is every event that belongs to the burst, so it can be larger.
+      </p>
+
+      <form id="status-form" class="status-form">
+        <label for="status-select">Change status</label>
+        <select id="status-select" name="status">
+          <option value="Open">Open</option>
+          <option value="Investigating">Investigating</option>
+          <option value="Resolved">Resolved</option>
+        </select>
+        <button id="status-button" class="button" type="submit">Save status</button>
+      </form>
+      <div id="status-message" aria-live="polite"></div>
+    </section>
+
+    <section id="evidence-section" class="panel" hidden>
+      <h2>Evidence events</h2>
+      <div id="evidence-message" aria-live="polite"></div>
+      <div id="evidence-list"></div>
+      <div id="evidence-pagination" class="pagination"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container muted">CyberGuard — security log analyzer</div>
+  </footer>
+
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/incident-detail.js"></script>
+</body>
+</html>
