@@ -73,7 +73,7 @@ async def create_analysis(request: Request):
 
     return success_response(
         data,
-        "The file was parsed and the analysis was saved.",
+        "The analysis was saved with its detection results.",
         status_code=201,
     )
 
