@@ -44,6 +44,7 @@ def empty_test_schema(test_database_url: str) -> str:
     """Drop CyberGuard's tables in the test database so each test starts clean."""
     with connect(test_database_url) as connection:
         connection.execute(
-            "DROP TABLE IF EXISTS sent_alerts, ai_outputs, parsed_events, incidents, analyses CASCADE"
+            "DROP TABLE IF EXISTS sent_alerts, ai_outputs, incident_events, parsed_events, "
+            "incidents, analyses CASCADE"
         )
     return test_database_url

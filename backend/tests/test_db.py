@@ -5,7 +5,7 @@ import pytest
 from backend.app.db import connect
 from database.init_db import apply_schema
 
-TABLE_NAMES = ("analyses", "parsed_events", "incidents", "ai_outputs", "sent_alerts")
+TABLE_NAMES = ("analyses", "parsed_events", "incidents", "incident_events", "ai_outputs", "sent_alerts")
 
 
 def _existing_tables(database_url: str) -> set:
