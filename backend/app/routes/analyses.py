@@ -8,12 +8,13 @@ import logging
 from datetime import datetime, timezone
 from functools import partial
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Path, Query, Request
 from starlette.datastructures import UploadFile  # the class the form parser returns
 
 from backend.app.errors import ApiError
 from backend.app.responses import success_response
 from backend.app.services.analysis_service import save_parsed_upload
+from backend.app.services import query_service
 from backend.app.services.upload_service import UploadLimits, handle_upload
 from backend.app.services.upload_validator import check_declared_length
 
@@ -73,7 +74,33 @@ async def create_analysis(request: Request):
 
     return success_response(
         data,
-        "The file was parsed and the analysis was saved.",
+        "The analysis was saved with its detection results.",
         status_code=201,
     )
 
+
+@router.get("/analyses")
+def list_analyses(
+    request: Request,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+):
+    """Previous analyses, newest first, with parsed, skipped, suspicious and incident counts (FR-17)."""
+    items, meta = query_service.list_analyses(
+        request.app.state.settings.database_url, page=page, limit=limit,
+    )
+    return success_response(items, "Analyses retrieved.", meta=meta)
+
+
+@router.get("/analyses/{analysis_id}")
+def get_analysis(
+    request: Request,
+    analysis_id: int = Path(..., ge=1),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+):
+    """One analysis summary and a page of its incidents (FR-17)."""
+    data = query_service.analysis_detail(
+        request.app.state.settings.database_url, analysis_id, page=page, limit=limit,
+    )
+    return success_response(data, "Analysis retrieved.")
