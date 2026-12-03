@@ -52,12 +52,27 @@ CREATE TABLE IF NOT EXISTS incidents (
                   CHECK (status IN ('Open', 'Investigating', 'Resolved')),
     title         TEXT NOT NULL,
     source_ip     TEXT,
-    endpoint      TEXT,
-    event_count   INTEGER NOT NULL CHECK (event_count > 0),
-    window_start  TIMESTAMPTZ,
-    window_end    TIMESTAMPTZ,
-    evidence      TEXT NOT NULL,        -- human-readable evidence summary
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    endpoint      TEXT,                 -- normalized endpoint, e.g. /api/orders/{id} (FR-06c)
+    component     TEXT,                 -- application component (FR-06b)
+    normalized_message TEXT,            -- normalized error text, no usernames or IPs (FR-06b)
+    event_count   INTEGER NOT NULL CHECK (event_count > 0),  -- peak occurrences in one window
+    window_start  TIMESTAMPTZ,          -- first event time in the burst
+    window_end    TIMESTAMPTZ,          -- last event time in the burst
+    evidence      TEXT NOT NULL,        -- JSON summary: rule, count, window, IP/endpoint/error (no usernames)
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),  -- detection time (FR-08)
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()   -- last status change (FR-11)
+);
+
+-- Upgrade path for databases created before Phase 5.
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS component TEXT;
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS normalized_message TEXT;
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
+-- Evidence links (FR-08): every event that belongs to an incident.
+CREATE TABLE IF NOT EXISTS incident_events (
+    incident_id BIGINT NOT NULL REFERENCES incidents (id) ON DELETE CASCADE,
+    event_id    BIGINT NOT NULL REFERENCES parsed_events (id) ON DELETE CASCADE,
+    PRIMARY KEY (incident_id, event_id)
 );
 
 -- Gemini outputs (FR-18, FR-19). Each row is either an incident explanation or an analysis summary.
@@ -96,5 +111,6 @@ CREATE INDEX IF NOT EXISTS sent_alerts_key_sent_at ON sent_alerts (alert_key, se
 CREATE INDEX IF NOT EXISTS parsed_events_analysis ON parsed_events (analysis_id);
 CREATE INDEX IF NOT EXISTS incidents_analysis ON incidents (analysis_id);
 CREATE INDEX IF NOT EXISTS incidents_status ON incidents (status);
+CREATE INDEX IF NOT EXISTS incidents_severity_created ON incidents (severity, created_at);
 CREATE INDEX IF NOT EXISTS ai_outputs_incident ON ai_outputs (incident_id);
 CREATE INDEX IF NOT EXISTS ai_outputs_analysis ON ai_outputs (analysis_id);
