@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>CyberGuard — Analysis history</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">CyberGuard</a>
+      <nav aria-label="Main">
+        <a href="index.html">Dashboard</a>
+        <a href="analyses.html" aria-current="page">Analysis history</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Shown when the address has ?id=N -->
+    <section id="analysis-section" class="panel" hidden>
+      <p><a href="analyses.html">&larr; All analyses</a></p>
+      <h1 id="analysis-title">Analysis</h1>
+      <dl id="analysis-fields" class="fields"></dl>
+      <div id="analysis-cards" class="cards small"></div>
+      <h2>Incidents in this analysis</h2>
+      <div id="analysis-incidents"></div>
+      <div id="analysis-pagination" class="pagination"></div>
+    </section>
+
+    <!-- Shown when there is no ?id -->
+    <section id="history-section" class="panel" hidden>
+      <h1>Analysis history</h1>
+      <p class="muted">Every uploaded file, newest first.</p>
+      <div id="history-list"></div>
+      <div id="history-pagination" class="pagination"></div>
+    </section>
+
+    <div id="analyses-message" aria-live="polite"></div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container muted">CyberGuard — security log analyzer</div>
+  </footer>
+
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/analyses.js"></script>
+</body>
+</html>

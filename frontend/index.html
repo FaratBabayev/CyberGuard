@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>CyberGuard — Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">CyberGuard</a>
+      <nav aria-label="Main">
+        <a href="index.html" aria-current="page">Dashboard</a>
+        <a href="analyses.html">Analysis history</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="panel" aria-labelledby="upload-title">
+      <h1 id="upload-title">Analyze a log file</h1>
+      <p class="muted">Upload a <strong>.log</strong> or <strong>.txt</strong> file up to 5 MB. Supported formats: authentication (syslog), application error and web access logs.</p>
+      <form id="upload-form" class="upload-form">
+        <label for="upload-file">Log file</label>
+        <input id="upload-file" name="file" type="file" accept=".log,.txt" required>
+        <button id="upload-button" class="button" type="submit">Upload and analyze</button>
+      </form>
+      <div id="upload-message" aria-live="polite"></div>
+      <div id="upload-result"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="stats-title">
+      <h2 id="stats-title">Overview</h2>
+      <div id="stats-message" aria-live="polite"></div>
+      <div id="stats-cards" class="cards"></div>
+      <div class="two-columns">
+        <div>
+          <h3>Incidents by status</h3>
+          <div id="status-cards" class="cards small"></div>
+        </div>
+        <div>
+          <h3>Recent analyses</h3>
+          <div id="recent-analyses"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="incidents-title">
+      <h2 id="incidents-title">Incidents</h2>
+      <form id="incident-filters" class="filters">
+        <div class="field">
+          <label for="filter-severity">Severity</label>
+          <select id="filter-severity" name="severity">
+            <option value="">All</option>
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+            <option value="Critical">Critical</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-status">Status</label>
+          <select id="filter-status" name="status">
+            <option value="">All</option>
+            <option value="Open">Open</option>
+            <option value="Investigating">Investigating</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-analysis">Analysis ID</label>
+          <input id="filter-analysis" name="analysisId" type="number" min="1" step="1" inputmode="numeric" placeholder="All">
+        </div>
+        <div class="field actions">
+          <button class="button" type="submit">Apply filters</button>
+          <button id="filter-reset" class="button secondary" type="button">Reset</button>
+        </div>
+      </form>
+      <div id="incidents-message" aria-live="polite"></div>
+      <div id="incidents-list"></div>
+      <div id="incidents-pagination" class="pagination"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container muted">CyberGuard — security log analyzer</div>
+  </footer>
+
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/incidents.js"></script>
+  <script src="js/upload.js"></script>
+</body>
+</html>
