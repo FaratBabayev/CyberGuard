@@ -1,0 +1,6 @@
+Jan 10 11:00:00 web01 sshd[3001]: Failed password for <script>alert(1)</script> from 198.51.100.99 port 50000 ssh2
+Jan 10 11:00:10 web01 sshd[3002]: Failed password for <img/src=x/onerror=alert(2)> from 198.51.100.99 port 50001 ssh2
+Jan 10 11:00:20 web01 sshd[3003]: Failed password for <script>alert(1)</script> from 198.51.100.99 port 50002 ssh2
+Jan 10 11:00:30 web01 sshd[3004]: Failed password for <script>alert(1)</script> from 198.51.100.99 port 50003 ssh2
+Jan 10 11:00:40 web01 sshd[3005]: Failed password for <script>alert(1)</script> from 198.51.100.99 port 50004 ssh2
+2026-01-10 11:01:00 ERROR [payment] <img src=x onerror=alert(3)> failed

@@ -54,3 +54,11 @@ The explanations below describe the design of each file.
 
 - **No incident expected.** The file contains 6 valid events and 6 skipped lines. The blank line (line 11) is counted in the 13 lines but is not skipped. Its only purpose is to test the skipped-line count (FR-04) and the mixed-format parsing.
 - Skipped lines: 2 (free text), 5 (syslog line with an unknown message), 6 (application line without brackets), 7 (invalid date, Feb 30), 9 (invalid IP address), 10 (invalid month name). Line 11 is blank, so it is not skipped.
+
+## Security test file: `xss_test.log`
+
+This file proves that the dashboard shows log content as text and never runs it (cross-site scripting, XSS). Log files are written by whoever attacks or uses a system, so their content must be treated as untrusted.
+
+- 5 failed logins from 198.51.100.99 whose usernames are HTML/JavaScript (`<script>alert(1)</script>`, `<img/src=x/onerror=alert(2)>`), and 1 application error whose message contains `<img src=x onerror=alert(3)>`.
+- Expected result: 6 lines, 6 parsed events, 0 skipped, 1 incident (FAILED_LOGIN_BURST from 198.51.100.99, Low, 5).
+- In the browser, the incident's evidence table shows the usernames as plain text. No alert box may appear. See `frontend/MANUAL_TEST_CHECKLIST.md`.
