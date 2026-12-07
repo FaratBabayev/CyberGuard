@@ -11,6 +11,7 @@ from typing import Optional
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from backend.app.ai.gemini_client import GeminiClient
 from backend.app.config import Settings, load_settings
 from backend.app.errors import register_error_handlers
 from backend.app.logging_config import configure_logging
@@ -35,6 +36,9 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         version="0.2.0",
     )
     app.state.settings = settings
+    # Gemini client (Phase 9). Without GEMINI_API_KEY it reports "AI unavailable" and makes no call.
+    app.state.ai_client = GeminiClient(settings.gemini_api_key, settings.gemini_model,
+                                       settings.ai_timeout_seconds)
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(analyses.router)
@@ -47,5 +51,6 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     if FRONTEND_DIR.is_dir():
         app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
 
-    logger.info("CyberGuard backend started")
+    logger.info("CyberGuard backend started (AI %s)",
+                "configured" if app.state.ai_client.configured else "not configured")
     return app

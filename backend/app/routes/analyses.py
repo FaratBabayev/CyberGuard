@@ -11,6 +11,7 @@ from functools import partial
 from fastapi import APIRouter, Path, Query, Request
 from starlette.datastructures import UploadFile  # the class the form parser returns
 
+from backend.app.ai import summaries
 from backend.app.errors import ApiError
 from backend.app.responses import success_response
 from backend.app.services.analysis_service import save_parsed_upload
@@ -104,3 +105,18 @@ def get_analysis(
         request.app.state.settings.database_url, analysis_id, page=page, limit=limit,
     )
     return success_response(data, "Analysis retrieved.")
+
+
+@router.get("/analyses/{analysis_id}/summary")
+def get_summary(request: Request, analysis_id: int = Path(..., ge=1)):
+    """The latest saved AI summary, or null when none has been requested yet."""
+    data = summaries.latest_summary(request.app.state.settings.database_url, analysis_id)
+    return success_response({"summary": data}, "AI summary retrieved.")
+
+
+@router.post("/analyses/{analysis_id}/summary")
+def create_summary(request: Request, analysis_id: int = Path(..., ge=1)):
+    """Ask Gemini for a short summary of this analysis (FR-19). 503 AI_UNAVAILABLE when AI fails (FR-21)."""
+    data = summaries.summarize_analysis(request.app.state.settings.database_url,
+                                        request.app.state.ai_client, analysis_id)
+    return success_response({"summary": data}, "AI summary created.")
