@@ -1,7 +1,7 @@
 """Settings read from environment variables and a local .env file.
 
 Environment variables win over values in .env. Secrets are never printed:
-the database URL is hidden from the repr of Settings.
+the database URL and the Gemini API key are hidden from the repr of Settings.
 """
 import os
 from dataclasses import dataclass, field
@@ -15,6 +15,7 @@ DEFAULT_ENV_FILE = PROJECT_ROOT / ".env"
 DEFAULT_LOG_DIR = PROJECT_ROOT / "logs"
 DEFAULT_UPLOAD_DIR = PROJECT_ROOT / "uploads" / "tmp"
 DEFAULT_MAX_UPLOAD_MB = 5
+DEFAULT_AI_TIMEOUT_SECONDS = 20  # FR-21: no answer within 20 seconds counts as a failure
 ALLOWED_LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 POSTGRES_URL_PREFIXES = ("postgresql://", "postgres://")
 
@@ -31,6 +32,10 @@ class Settings:
     log_level: str = "INFO"
     max_upload_mb: int = DEFAULT_MAX_UPLOAD_MB
     upload_dir: Path = DEFAULT_UPLOAD_DIR
+    # Gemini (Phase 9). No default model in code (D-06): it comes from GEMINI_MODEL.
+    gemini_api_key: Optional[str] = field(default=None, repr=False)
+    gemini_model: Optional[str] = None
+    ai_timeout_seconds: int = DEFAULT_AI_TIMEOUT_SECONDS
 
     @property
     def max_upload_bytes(self) -> int:
@@ -95,6 +100,9 @@ def load_settings(
         log_level=log_level,
         max_upload_mb=max_upload_mb,
         upload_dir=upload_dir,
+        gemini_api_key=_clean(values, "GEMINI_API_KEY"),
+        gemini_model=_clean(values, "GEMINI_MODEL"),
+        ai_timeout_seconds=_positive_int(values, "AI_TIMEOUT_SECONDS", DEFAULT_AI_TIMEOUT_SECONDS),
     )
 
 
