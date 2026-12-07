@@ -90,6 +90,22 @@ const api = {
     return request(`${API_BASE}/analyses/${encodeURIComponent(id)}${toQuery({ page })}`);
   },
 
+  getExplanation(incidentId) {
+    return request(`${API_BASE}/incidents/${encodeURIComponent(incidentId)}/explanation`);
+  },
+
+  requestExplanation(incidentId) {
+    return request(`${API_BASE}/incidents/${encodeURIComponent(incidentId)}/explanation`, { method: "POST" });
+  },
+
+  getSummary(analysisId) {
+    return request(`${API_BASE}/analyses/${encodeURIComponent(analysisId)}/summary`);
+  },
+
+  requestSummary(analysisId) {
+    return request(`${API_BASE}/analyses/${encodeURIComponent(analysisId)}/summary`, { method: "POST" });
+  },
+
   uploadLog(file) {
     const form = new FormData();
     form.append("file", file);
