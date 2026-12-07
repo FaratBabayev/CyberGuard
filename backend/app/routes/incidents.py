@@ -1,9 +1,10 @@
-"""Incident endpoints (FR-10, FR-11, FR-13). No create or delete endpoints (D-02)."""
+"""Incident endpoints (FR-10, FR-11, FR-13) and the AI explanation (FR-18). No create or delete (D-02)."""
 from typing import Optional
 
 from fastapi import APIRouter, Path, Query, Request
 from pydantic import BaseModel
 
+from backend.app.ai import explanations
 from backend.app.responses import success_response
 from backend.app.services import query_service
 
@@ -57,3 +58,18 @@ def update_status(
         request.app.state.settings.database_url, incident_id, body.status,
     )
     return success_response(data, "Incident status updated.")
+
+
+@router.get("/{incident_id}/explanation")
+def get_explanation(request: Request, incident_id: int = Path(..., ge=1)):
+    """The latest saved AI explanation, or null when none has been requested yet."""
+    data = explanations.latest_explanation(request.app.state.settings.database_url, incident_id)
+    return success_response({"explanation": data}, "AI explanation retrieved.")
+
+
+@router.post("/{incident_id}/explanation")
+def create_explanation(request: Request, incident_id: int = Path(..., ge=1)):
+    """Ask Gemini to explain this incident (FR-18). 503 AI_UNAVAILABLE when AI fails (FR-21)."""
+    data = explanations.explain_incident(request.app.state.settings.database_url,
+                                         request.app.state.ai_client, incident_id)
+    return success_response({"explanation": data}, "AI explanation created.")
