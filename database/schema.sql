@@ -59,12 +59,14 @@ CREATE TABLE IF NOT EXISTS incidents (
     window_start  TIMESTAMPTZ,          -- first event time in the burst
     window_end    TIMESTAMPTZ,          -- last event time in the burst
     evidence      TEXT NOT NULL,        -- JSON summary: rule, count, window, IP/endpoint/error (no usernames)
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()   -- detection time (FR-08)
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),  -- detection time (FR-08)
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()   -- last status change (FR-11)
 );
 
 -- Upgrade path for databases created before Phase 5.
 ALTER TABLE incidents ADD COLUMN IF NOT EXISTS component TEXT;
 ALTER TABLE incidents ADD COLUMN IF NOT EXISTS normalized_message TEXT;
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
 -- Evidence links (FR-08): every event that belongs to an incident.
 CREATE TABLE IF NOT EXISTS incident_events (
