@@ -115,4 +115,19 @@ byId("status-form").addEventListener("submit", async (event) => {
   }
 });
 
-loadIncident(1);
+function setUpExplanation() {
+  setUpAiPanel({
+    button: byId("ai-explain-button"),
+    message: byId("ai-message"),
+    output: byId("ai-output"),
+    load: async () => (await api.getExplanation(incidentId)).data.explanation,
+    create: async () => (await api.requestExplanation(incidentId)).data.explanation,
+    label: "Explain with AI",
+    retryLabel: "Explain again",
+  });
+  byId("ai-section").hidden = false;
+}
+
+loadIncident(1).then(() => {
+  if (loadedIncident) setUpExplanation();
+});

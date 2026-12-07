@@ -25,6 +25,15 @@
       <h1 id="analysis-title">Analysis</h1>
       <dl id="analysis-fields" class="fields"></dl>
       <div id="analysis-cards" class="cards small"></div>
+      <div class="ai-block" aria-labelledby="summary-title">
+        <h2 id="summary-title">AI summary</h2>
+        <p class="muted small-text">A short Gemini summary of this file's findings, made only from counts and
+          sanitized incident facts. AI text can be wrong.</p>
+        <button id="summary-button" class="button" type="button">Summarize with AI</button>
+        <div id="summary-message" aria-live="polite"></div>
+        <div id="summary-output"></div>
+      </div>
+
       <h2>Incidents in this analysis</h2>
       <div id="analysis-incidents"></div>
       <div id="analysis-pagination" class="pagination"></div>

@@ -45,6 +45,16 @@
       <div id="status-message" aria-live="polite"></div>
     </section>
 
+    <section id="ai-section" class="panel" aria-labelledby="ai-title" hidden>
+      <h2 id="ai-title">AI explanation</h2>
+      <p class="muted small-text">Gemini explains why this may be suspicious, the possible risks and next steps.
+        It only receives sanitized facts (rule, counts, time window, masked IP), never log lines or usernames.
+        AI text can be wrong: check it against the evidence.</p>
+      <button id="ai-explain-button" class="button" type="button">Explain with AI</button>
+      <div id="ai-message" aria-live="polite"></div>
+      <div id="ai-output"></div>
+    </section>
+
     <section id="evidence-section" class="panel" hidden>
       <h2>Evidence events</h2>
       <div id="evidence-message" aria-live="polite"></div>

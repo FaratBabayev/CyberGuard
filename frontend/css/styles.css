@@ -236,3 +236,16 @@ tbody tr:hover { background: #f8fafc; }
 
 .title-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
 .title-row h1 { margin: 0; }
+
+/* AI output (Phase 9): plain text, line breaks kept */
+.ai-text {
+  white-space: pre-wrap;
+  background: #f6f8fc;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  margin-top: 0.75rem;
+}
+.ai-block { margin: 1rem 0 1.5rem; }
+#ai-section .button, .ai-block .button { margin-top: 0.25rem; }
