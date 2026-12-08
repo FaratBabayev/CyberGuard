@@ -64,6 +64,10 @@ async def unexpected_error_handler(request: Request, exc: Exception) -> JSONResp
     """Logs the error (with traceback, in the log file) and returns a generic 500."""
     logger.error("Unhandled error on %s %s (%s)", request.method, request.url.path,
                  type(exc).__name__, exc_info=exc)
+    # FR-26: count unhandled 500s; 5 within 5 minutes sends a Telegram alert.
+    alerts = getattr(request.app.state, "alerts", None)
+    if alerts is not None:
+        alerts.record_server_error(type(exc).__name__, request.url.path)
     return error_response(500, "INTERNAL_ERROR", "An unexpected error occurred.")
 
 
