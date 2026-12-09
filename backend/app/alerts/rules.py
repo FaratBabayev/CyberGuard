@@ -66,16 +66,16 @@ class AlertService:
     # --- helpers ---
 
     def _run(self, job: Callable[[], None]) -> None:
-        def safe_job():
-            try:
-                job()
-            except Exception as error:  # an alert problem must never break the app
-                logger.error("Alert job failed (%s)", type(error).__name__)
-
         if self._background:
-            threading.Thread(target=safe_job, daemon=True).start()
+            threading.Thread(target=self._run_now, args=(job,), daemon=True).start()
         else:
-            safe_job()
+            self._run_now(job)
+
+    def _run_now(self, job: Callable[[], None]) -> None:
+        try:
+            job()
+        except Exception as error:  # an alert problem must never break the app
+            logger.error("Alert job failed (%s)", type(error).__name__)
 
     def _send_operational(self, category: str, key: str, text: str) -> None:
         """Send an operational alert unless one of this category was sent in the last 10 minutes."""

@@ -7,10 +7,18 @@ from urllib.parse import urlparse
 
 import pytest
 
+from backend.app.alerts.rules import AlertService
 from backend.app.config import ConfigError, load_settings
 from backend.app.db import connect
 
 TABLE_NAMES = ("analyses", "parsed_events", "incidents", "ai_outputs", "sent_alerts")
+
+
+@pytest.fixture(autouse=True)
+def alerts_run_immediately(monkeypatch):
+    """In tests, alert jobs run at once instead of in a background thread, so no thread can
+    still be writing to a test database after its test has finished (that caused deadlocks)."""
+    monkeypatch.setattr(AlertService, "_run", AlertService._run_now)
 
 
 @pytest.fixture(scope="session")
