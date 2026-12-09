@@ -1,7 +1,8 @@
 """Settings read from environment variables and a local .env file.
 
 Environment variables win over values in .env. Secrets are never printed:
-the database URL and the Gemini API key are hidden from the repr of Settings.
+the database URL, the Gemini API key and the Telegram bot token are hidden from the
+repr of Settings.
 """
 import os
 from dataclasses import dataclass, field
@@ -36,6 +37,9 @@ class Settings:
     gemini_api_key: Optional[str] = field(default=None, repr=False)
     gemini_model: Optional[str] = None
     ai_timeout_seconds: int = DEFAULT_AI_TIMEOUT_SECONDS
+    # Telegram alerts (Phase 10). Without both values, alerts are logged instead of sent.
+    telegram_bot_token: Optional[str] = field(default=None, repr=False)
+    telegram_chat_id: Optional[str] = field(default=None, repr=False)
 
     @property
     def max_upload_bytes(self) -> int:
@@ -103,6 +107,8 @@ def load_settings(
         gemini_api_key=_clean(values, "GEMINI_API_KEY"),
         gemini_model=_clean(values, "GEMINI_MODEL"),
         ai_timeout_seconds=_positive_int(values, "AI_TIMEOUT_SECONDS", DEFAULT_AI_TIMEOUT_SECONDS),
+        telegram_bot_token=_clean(values, "TELEGRAM_BOT_TOKEN"),
+        telegram_chat_id=_clean(values, "TELEGRAM_CHAT_ID"),
     )
 
 
