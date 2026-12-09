@@ -5,7 +5,7 @@ import pytest
 
 from backend.app.config import ConfigError, load_settings
 
-VALID_URL = "postgresql://cyberguard_user:secret-pass-123@127.0.0.1:5432/cyberguard"
+VALID_URL = "postgresql://cyberguard_user:secret-pass-123@127.0.0.1:5432/cyberguard"  # security-check: ignore (fake test value)
 
 
 def test_reads_database_url_from_environment():

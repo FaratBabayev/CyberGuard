@@ -52,6 +52,15 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     app.include_router(incidents.router)
     app.include_router(stats.router)
 
+    @app.middleware("http")
+    async def add_security_headers(request, call_next):
+        """Basic browser hardening for every response (Phase 11 security review)."""
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")  # no MIME guessing
+        response.headers.setdefault("X-Frame-Options", "DENY")            # no clickjacking in frames
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        return response
+
     # Serve the dashboard from the same server (D-12): one origin, so no CORS is needed.
     # Mounted last, so /api/v1/..., /health and /docs keep priority. An unknown URL still
     # gets the JSON 404 error envelope.
