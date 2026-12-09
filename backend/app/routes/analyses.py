@@ -73,6 +73,8 @@ async def create_analysis(request: Request):
         logger.warning("Upload rejected (%s)", error.code)
         raise
 
+    # FR-22: Telegram alert for each new Critical incident (sent in the background).
+    request.app.state.alerts.notify_critical_incidents(data.get("criticalIncidentIds") or [])
     return success_response(
         data,
         "The analysis was saved with its detection results.",
@@ -118,5 +120,6 @@ def get_summary(request: Request, analysis_id: int = Path(..., ge=1)):
 def create_summary(request: Request, analysis_id: int = Path(..., ge=1)):
     """Ask Gemini for a short summary of this analysis (FR-19). 503 AI_UNAVAILABLE when AI fails (FR-21)."""
     data = summaries.summarize_analysis(request.app.state.settings.database_url,
-                                        request.app.state.ai_client, analysis_id)
+                                        request.app.state.ai_client, analysis_id,
+                                        alerts=request.app.state.alerts)
     return success_response({"summary": data}, "AI summary created.")

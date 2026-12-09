@@ -45,7 +45,8 @@ def latest_summary(database_url: str, analysis_id: int) -> Optional[dict]:
     return runner.output_json(row) if row else None
 
 
-def summarize_analysis(database_url: str, client: GeminiClient, analysis_id: int) -> dict:
+def summarize_analysis(database_url: str, client: GeminiClient, analysis_id: int,
+                       alerts=None) -> dict:
     # 1. Read everything the payload needs, then close the connection before calling Gemini.
     with _database(database_url) as connection:
         analysis = analyses_repo.get_analysis(connection, analysis_id)
@@ -75,7 +76,7 @@ def summarize_analysis(database_url: str, client: GeminiClient, analysis_id: int
     # 3. Store the result (or the failure) and answer.
     with _database(database_url) as connection:
         saved = runner.record_outcome(connection, client, output_type=OUTPUT_TYPE, text=text,
-                                      reason=reason, analysis_id=analysis_id)
+                                      reason=reason, analysis_id=analysis_id, alerts=alerts)
     if saved is None:
         raise runner.unavailable_error(reason)
     return saved

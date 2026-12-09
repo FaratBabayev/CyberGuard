@@ -71,5 +71,6 @@ def get_explanation(request: Request, incident_id: int = Path(..., ge=1)):
 def create_explanation(request: Request, incident_id: int = Path(..., ge=1)):
     """Ask Gemini to explain this incident (FR-18). 503 AI_UNAVAILABLE when AI fails (FR-21)."""
     data = explanations.explain_incident(request.app.state.settings.database_url,
-                                         request.app.state.ai_client, incident_id)
+                                         request.app.state.ai_client, incident_id,
+                                         alerts=request.app.state.alerts)
     return success_response({"explanation": data}, "AI explanation created.")
