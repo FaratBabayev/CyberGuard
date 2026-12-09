@@ -33,13 +33,15 @@ def output_json(row: dict) -> dict:
 
 def record_outcome(connection, client: GeminiClient, *, output_type: str, text: Optional[str],
                    reason: Optional[str], analysis_id: Optional[int] = None,
-                   incident_id: Optional[int] = None) -> Optional[dict]:
+                   incident_id: Optional[int] = None, alerts=None) -> Optional[dict]:
     """Save the result. Returns the saved output on success, None on failure (already logged).
 
     It does not raise: the caller raises unavailable_error() after the database block, so the
     'unavailable' row is committed and not rolled back with the error.
     """
     target = f"incident {incident_id}" if incident_id is not None else f"analysis {analysis_id}"
+    if alerts is not None:  # FR-27: 3 AI failures in a row send a Telegram alert
+        alerts.record_ai_result(text is not None, reason)
     if text is not None:
         row = ai_repo.insert_output(connection, output_type=output_type, status="success",
                                     analysis_id=analysis_id, incident_id=incident_id,

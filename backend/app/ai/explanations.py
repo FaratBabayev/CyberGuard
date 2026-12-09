@@ -38,7 +38,8 @@ def latest_explanation(database_url: str, incident_id: int) -> Optional[dict]:
     return runner.output_json(row) if row else None
 
 
-def explain_incident(database_url: str, client: GeminiClient, incident_id: int) -> dict:
+def explain_incident(database_url: str, client: GeminiClient, incident_id: int,
+                     alerts=None) -> dict:
     # 1. Read what the payload needs, then close the connection before calling Gemini.
     with _database(database_url) as connection:
         incident = incidents_repo.get_incident(connection, incident_id)
@@ -60,7 +61,7 @@ def explain_incident(database_url: str, client: GeminiClient, incident_id: int) 
     with _database(database_url) as connection:
         saved = runner.record_outcome(connection, client, output_type=OUTPUT_TYPE, text=text,
                                       reason=reason, incident_id=incident_id,
-                                      analysis_id=incident["analysis_id"])
+                                      analysis_id=incident["analysis_id"], alerts=alerts)
     if saved is None:
         raise runner.unavailable_error(reason)
     return saved
