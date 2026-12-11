@@ -1,6 +1,6 @@
 # CyberGuard — Test Report
 
-Status: Phase 11 (integration testing and security checks). Final numbers are confirmed in Phase 12.
+Status: final (Phase 12). How to run each part is described in `README.md`; requirement-by-requirement evidence is in `REQUIREMENTS_TRACEABILITY.md`.
 
 ## 1. How to run the tests
 
@@ -80,13 +80,20 @@ Reference run: Python 3.13, PostgreSQL 16, Linux. Result: **368 passed, 1 skippe
 | Rare test failure (database deadlock): an alert thread from one test could still write to the test database while the next test reset it | Tests now run alert jobs immediately instead of in a background thread (`backend/tests/conftest.py`); 5 full runs in a row pass |
 | The secret scan flagged the fake password in `test_config.py` | Line marked `# security-check: ignore (fake test value)` |
 
-## 6. Not tested yet (to be done by the team)
+## 6. Live checks with the real services (done by the team)
 
-| Item | Why | How to test |
-|---|---|---|
-| Real Gemini API | Needs a personal API key | Set `GEMINI_API_KEY` in `.env`, then `$env:CYBERGUARD_LIVE_AI="1"; python -m pytest backend/tests/test_ai_live.py -v -s` |
-| Real Telegram messages | Needs the bot token and chat ID | Upload `samples/auth_sample.log` → 2 messages; stop the backend while the health checker runs → `[ALERT]`, then `[OK]` after restart. Save screenshots. |
-| Health checker on a second computer (D-08) | Needs two machines on one network | Backend with `--host 0.0.0.0`; checker with `--url http://<IP>:8001/health` |
-| Browsers other than Chromium | Only Chromium was automated | Open the dashboard in Firefox and Edge; follow sections 2, 5 and 7 of the manual checklist |
-| Windows commands in the README | The reference run was on Linux | Each member fills in the table in §2 |
-| Many users at the same time | Out of scope for a single-team tool | — |
+These cannot run in the automated tests, because they need personal keys or a second computer. Fill in the result and keep a screenshot for each.
+
+| # | Check | How | Expected | Result |
+|---|---|---|---|---|
+| L1 | Gemini explanation (FR-18) | `.env` with `GEMINI_API_KEY`; `$env:CYBERGUARD_LIVE_AI="1"; python -m pytest backend/tests/test_ai_live.py -v -s`; then **Explain with AI** in the dashboard | Text with the three headings and at least two numbered steps | |
+| L2 | Gemini summary (FR-19) | **Summarize with AI** on the `auth_sample.log` analysis | Summary of about 150 words or fewer with incidents by severity | |
+| L3 | Telegram Critical alerts (FR-22, FR-28b) | `.env` with the bot token and chat ID; upload `samples/auth_sample.log` | 2 `[ALERT] CRITICAL incident #…` messages, no repeats | |
+| L4 | Health checker (FR-25, FR-28a) | Checker on a second computer (`--url http://<IP>:8000/health`); stop the backend for about 4 minutes, then start it | `[ALERT] … not responding` after 3 failed checks, `[OK]` after the restart | |
+| L5 | AI failure alert (FR-27) | Set a wrong `GEMINI_API_KEY`, restart, click **Explain with AI** 3 times | Dashboard shows "AI is unavailable"; 1 `[WARNING]` message | |
+| L6 | Other browsers | Firefox and Edge, sections 2, 5 and 7 of `frontend/MANUAL_TEST_CHECKLIST.md` | Same behaviour as in Chromium | |
+
+## 7. Out of scope
+
+- Many users at the same time: CyberGuard is a single-team tool.
+- Unhandled 500 responses do not carry the security headers (they contain only the generic error message).

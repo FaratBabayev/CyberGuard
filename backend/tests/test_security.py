@@ -114,6 +114,10 @@ def test_unexpected_errors_return_a_generic_message(tmp_path: Path):
     for leaked in ("Traceback", "RuntimeError", "secret internal detail", "db.py"):
         assert leaked not in response.text
 
+    # FR-23: the details go to the log instead, with the endpoint and the error type.
+    log_text = (tmp_path / "logs" / "cyberguard.log").read_text(encoding="utf-8")
+    assert "Unhandled error on GET /api/v1/test-boom (RuntimeError)" in log_text
+
 
 def test_database_errors_do_not_reveal_the_connection_url(offline_client: TestClient):
     response = offline_client.get("/api/v1/incidents")
