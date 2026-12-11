@@ -5,7 +5,7 @@ These files are for testing and demonstration only. They contain no real data:
 - IP addresses are documentation addresses only: `192.0.2.x`, `198.51.100.x`, `203.0.113.x`.
 - Usernames are fake (alice, bob, admin, ...).
 
-The formats are described in `docs/LOG_FORMATS.md`. All syslog lines are dated 10 January. The year comes from the upload date (see README, Known limitations).
+The formats are described in `LOG_FORMATS.md`. All syslog lines are dated 10 January. The year comes from the upload date (see README, Known limitations).
 
 ## Phase 4 expected parsing results
 
