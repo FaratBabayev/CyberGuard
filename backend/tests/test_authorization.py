@@ -19,6 +19,7 @@ from database.init_db import apply_schema
 # (method, path template) -> expected status for (anonymous, viewer, analyst)
 MATRIX = {
     ("GET", "/api/v1/dashboard/stats"): (401, 200, 200),
+    ("GET", "/api/v1/monitoring/metrics"): (401, 200, 200),
     ("GET", "/api/v1/analyses"): (401, 200, 200),
     ("GET", "/api/v1/analyses/{analysis_id}"): (401, 200, 200),
     ("GET", "/api/v1/analyses/{analysis_id}/summary"): (401, 200, 200),

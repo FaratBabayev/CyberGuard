@@ -22,7 +22,7 @@ from backend.app.errors import error_response, register_error_handlers
 from backend.app.logging_config import configure_logging
 from backend.app.monitoring.evaluator import Monitor
 from backend.app.monitoring.request_metrics import RequestMetrics
-from backend.app.routes import analyses, auth, health, incidents, stats
+from backend.app.routes import analyses, auth, health, incidents, monitoring, stats
 
 logger = logging.getLogger("cyberguard.app")
 
@@ -62,6 +62,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     app.include_router(analyses.router)
     app.include_router(incidents.router)
     app.include_router(stats.router)
+    app.include_router(monitoring.router)
 
     @app.middleware("http")
     async def measure_api_requests(request, call_next):

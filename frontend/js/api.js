@@ -99,6 +99,10 @@ const api = {
     return request(`${API_BASE}/dashboard/stats${toQuery({ analysisId })}`);
   },
 
+  getMonitoring() {
+    return request(`${API_BASE}/monitoring/metrics`);
+  },
+
   listIncidents({ severity, status, analysisId, page, limit }) {
     return request(`${API_BASE}/incidents${toQuery({ severity, status, analysisId, page, limit })}`);
   },

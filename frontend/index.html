@@ -53,6 +53,15 @@
       </div>
     </section>
 
+    <section class="panel" aria-labelledby="monitoring-title">
+      <h2 id="monitoring-title">System health</h2>
+      <p class="muted small-text">Six metrics with their thresholds. Alerts are sent to Telegram and explained in RUNBOOK.md.</p>
+      <div id="monitoring-message" aria-live="polite"></div>
+      <div id="monitoring-cards" class="metric-grid"></div>
+      <h3>Recent alerts</h3>
+      <div id="monitoring-alerts"></div>
+    </section>
+
     <section class="panel" aria-labelledby="incidents-title">
       <h2 id="incidents-title">Incidents</h2>
       <form id="incident-filters" class="filters">
@@ -98,6 +107,7 @@
   <script src="js/api.js"></script>
   <script src="js/session.js"></script>
   <script src="js/dashboard.js"></script>
+  <script src="js/monitoring.js"></script>
   <script src="js/incidents.js"></script>
   <script src="js/upload.js"></script>
 </body>
