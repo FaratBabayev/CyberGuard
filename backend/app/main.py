@@ -11,6 +11,7 @@ from typing import Optional
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 from backend.app.ai.gemini_client import GeminiClient
 from backend.app.alerts.rules import AlertService
@@ -19,6 +20,7 @@ from backend.app.auth.limits import LoginLimiter
 from backend.app.config import Settings, load_settings
 from backend.app.errors import error_response, register_error_handlers
 from backend.app.logging_config import configure_logging
+from backend.app.monitoring.evaluator import Monitor
 from backend.app.monitoring.request_metrics import RequestMetrics
 from backend.app.routes import analyses, auth, health, incidents, stats
 
@@ -52,6 +54,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     )
     app.state.login_limiter = LoginLimiter()  # D-16: 5 failed sign-ins per username+IP in 15 min
     app.state.request_metrics = RequestMetrics()  # M1 response time, M2 error rate (MONITORING.md)
+    app.state.monitor = Monitor(app.state.request_metrics, settings.database_url,
+                                lambda: app.state.alerts)  # M1-M6 thresholds and metric alerts
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(auth.router)
@@ -76,6 +80,10 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             template = getattr(route, "path", None) or "<no route>"
             app.state.request_metrics.record(request.method, template, status,
                                              (time.perf_counter() - started) * 1000)
+            try:  # thresholds are checked at most every 15 s; never breaks the request
+                await run_in_threadpool(app.state.monitor.maybe_evaluate)
+            except Exception:
+                logger.exception("Metric check failed")
 
     @app.middleware("http")
     async def reject_foreign_origin(request, call_next):

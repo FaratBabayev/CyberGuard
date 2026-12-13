@@ -15,6 +15,16 @@ TABLE_NAMES = ("analyses", "parsed_events", "incidents", "ai_outputs", "sent_ale
 
 
 @pytest.fixture(autouse=True)
+def metrics_only_when_asked(monkeypatch):
+    """The API does not evaluate metrics after each request in tests: a test that wants the
+    evaluator calls Monitor.evaluate() itself. Otherwise the database metrics (for example M4
+    after two sample uploads) would add alerts to tests that count the messages they expect."""
+    from backend.app.monitoring.evaluator import Monitor
+
+    monkeypatch.setattr(Monitor, "maybe_evaluate", lambda self, force=False: None)
+
+
+@pytest.fixture(autouse=True)
 def alerts_run_immediately(monkeypatch):
     """In tests, alert jobs run at once instead of in a background thread, so no thread can
     still be writing to a test database after its test has finished (that caused deadlocks)."""
