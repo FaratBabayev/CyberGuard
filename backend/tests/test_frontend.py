@@ -181,3 +181,12 @@ def test_app_pages_show_the_user_and_hide_changes_from_viewers(page: str):
 def test_viewer_controls_are_hidden_by_css():
     css = (FRONTEND_DIR / "css" / "styles.css").read_text(encoding="utf-8")
     assert 'body[data-role="viewer"] .analyst-only { display: none; }' in css
+
+
+def test_ai_panel_labels_ai_and_fallback_text_differently():
+    """AI-5: the user can always tell Gemini text from the rule-based fallback (FR-21)."""
+    utils = (FRONTEND_DIR / "js" / "utils.js").read_text(encoding="utf-8")
+    assert 'const FALLBACK_LABEL = "Fallback (AI unavailable)";' in utils
+    assert 'output.source === "fallback"' in utils and "output.reason" in utils
+    css = (FRONTEND_DIR / "css" / "styles.css").read_text(encoding="utf-8")
+    assert ".ai-fallback" in css and ".ai-gemini" in css

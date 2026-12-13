@@ -18,7 +18,7 @@ def payload(incident_type, severity, **extra):
     return base
 
 
-@pytest.mark.parametrize("incident_type, severity", itertools.product(TYPES, SEVERITIES))
+@pytest.mark.parametrize("incident_type, severity", list(itertools.product(TYPES, SEVERITIES)))
 def test_every_explanation_fallback_passes_the_rules(incident_type, severity):
     text = fallback.explanation(payload(incident_type, severity), usernames=["alice"])
     assert validation.explanation_problems(text, severity, ["alice"]) == []

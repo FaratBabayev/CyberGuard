@@ -271,3 +271,9 @@ body[data-role="viewer"] .viewer-note {
   padding: 0.6rem 0.8rem;
 }
 body[data-role="viewer"] .analyst-only { display: none; }
+
+/* AI source badge (FR-21): AI text and the rule-based fallback look different. */
+.ai-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+.ai-gemini { background: #e8eef9; color: #1f3b6b; border-color: #9fb3d9; }
+.ai-fallback { background: #fff4d6; color: #7a5200; border-color: #d9b45c; }
+.ai-text.is-fallback { border-left-color: #d9a400; background: #fffbef; }
