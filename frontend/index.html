@@ -15,11 +15,17 @@
         <a href="index.html" aria-current="page">Dashboard</a>
         <a href="analyses.html">Analysis history</a>
       </nav>
+      <div id="user-chip" class="user-chip" hidden>
+        <span id="user-name" class="user-name"></span>
+        <span id="user-role" class="badge"></span>
+        <button id="sign-out" class="button small" type="button">Sign out</button>
+      </div>
     </div>
   </header>
 
   <main class="container">
-    <section class="panel" aria-labelledby="upload-title">
+    <p class="viewer-note" role="note">You are signed in as a <strong>viewer</strong>: you can read everything, but only an analyst can upload files, change a status or ask the AI.</p>
+    <section class="panel analyst-only" aria-labelledby="upload-title">
       <h1 id="upload-title">Analyze a log file</h1>
       <p class="muted">Upload a <strong>.log</strong> or <strong>.txt</strong> file up to 5 MB. Supported formats: authentication (syslog), application error and web access logs.</p>
       <form id="upload-form" class="upload-form">
@@ -90,6 +96,7 @@
 
   <script src="js/utils.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/session.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/incidents.js"></script>
   <script src="js/upload.js"></script>

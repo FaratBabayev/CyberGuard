@@ -16,7 +16,8 @@ from backend.app.main import FRONTEND_DIR, create_app
 # Never connected to in these tests; contains no real credentials.
 UNUSED_DATABASE_URL = "postgresql://cyberguard:unused@127.0.0.1:1/cyberguard_test"
 
-PAGES = ["index.html", "analyses.html", "incident.html"]
+PAGES = ["index.html", "analyses.html", "incident.html", "login.html"]
+APP_PAGES = ["index.html", "analyses.html", "incident.html"]  # pages that need a signed-in user
 JS_FILES = sorted((FRONTEND_DIR / "js").glob("*.js"))
 
 
@@ -139,3 +140,44 @@ def test_browser_upload_limit_matches_the_backend():
     source = (FRONTEND_DIR / "js" / "upload.js").read_text(encoding="utf-8")
     assert "5 * 1024 * 1024" in source
     assert Settings(database_url=UNUSED_DATABASE_URL).max_upload_bytes == 5 * 1024 * 1024
+
+
+# --- Sign-in and roles in the browser (D-16) ---
+
+def test_login_page_posts_only_to_the_api_and_keeps_no_token():
+    source = (FRONTEND_DIR / "js" / "login.js").read_text(encoding="utf-8")
+    assert "api.login(" in source
+
+
+@pytest.mark.parametrize("script", JS_FILES, ids=lambda path: path.name)
+def test_javascript_never_touches_cookies_or_browser_storage(script: Path):
+    """The session cookie is HttpOnly; no script reads cookies or stores credentials (FR-29)."""
+    source = script.read_text(encoding="utf-8")
+    for forbidden in ("document.cookie", "localStorage", "sessionStorage"):
+        assert forbidden not in source, f"{script.name} uses {forbidden}"
+
+
+def test_redirect_after_sign_in_only_allows_pages_of_this_site():
+    """Open-redirect guard: ?next= must be a local page name, never a URL."""
+    source = (FRONTEND_DIR / "js" / "login.js").read_text(encoding="utf-8")
+    match = re.search(r"const SAFE_NEXT_PAGE = /(.+)/;", source)
+    assert match, "login.js must define SAFE_NEXT_PAGE"
+    pattern = re.compile(match.group(1).replace("\\/", "/"))
+    for good in ("index.html", "incident.html?id=4", "analyses.html?id=2&page=1"):
+        assert pattern.fullmatch(good), good
+    for bad in ("https://evil.example", "//evil.example/index.html", "javascript:alert(1)",
+                "/\\evil.example", "index.html#x", "../index.html", "index.html?next=https://x"):
+        assert not pattern.fullmatch(bad), bad
+
+
+@pytest.mark.parametrize("page", APP_PAGES)
+def test_app_pages_show_the_user_and_hide_changes_from_viewers(page: str):
+    html = page_html(page)
+    assert '<script src="js/session.js"></script>' in html
+    assert 'id="sign-out"' in html and 'class="viewer-note"' in html
+    assert "analyst-only" in html  # upload, status form or AI buttons
+
+
+def test_viewer_controls_are_hidden_by_css():
+    css = (FRONTEND_DIR / "css" / "styles.css").read_text(encoding="utf-8")
+    assert 'body[data-role="viewer"] .analyst-only { display: none; }' in css
