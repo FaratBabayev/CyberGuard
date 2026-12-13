@@ -29,3 +29,6 @@ logs/
 
 # Packaging
 *.zip
+
+# AI evaluation raw results (the summary is in AI_EVALUATION.md)
+evaluation/results/
