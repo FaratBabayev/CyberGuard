@@ -100,7 +100,8 @@ def test_everything_keeps_working_when_ai_is_down(system):
 
     for _ in range(3):
         response = client.post(f"/api/v1/incidents/{incident_id}/explanation")
-        assert response.status_code == 503  # FR-21: clear "AI unavailable" answer
+        assert response.status_code == 200  # FR-21: a labelled rule-based fallback
+        assert response.json()["data"]["explanation"]["label"] == "Fallback (AI unavailable)"
 
     # Detection, details, dashboard and history are unaffected.
     assert client.get(f"/api/v1/incidents/{incident_id}").status_code == 200

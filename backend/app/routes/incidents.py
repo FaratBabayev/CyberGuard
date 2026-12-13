@@ -75,8 +75,11 @@ def get_explanation(request: Request, incident_id: int = Path(..., ge=1),
 @router.post("/{incident_id}/explanation")
 def create_explanation(request: Request, incident_id: int = Path(..., ge=1),
                        user: dict = Depends(require_analyst)):
-    """Ask Gemini to explain this incident (FR-18). 503 AI_UNAVAILABLE when AI fails (FR-21)."""
+    """Ask Gemini to explain this incident (FR-18). When AI fails or breaks the output rules, a
+    labelled rule-based explanation is returned with source "fallback" (FR-21)."""
     data = explanations.explain_incident(request.app.state.settings.database_url,
                                          request.app.state.ai_client, incident_id,
                                          alerts=request.app.state.alerts)
+    if data["source"] == "fallback":
+        return success_response({"explanation": data}, "AI was unavailable; a rule-based explanation is shown instead.")
     return success_response({"explanation": data}, "AI explanation created.")

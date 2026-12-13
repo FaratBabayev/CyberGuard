@@ -33,8 +33,11 @@ class GeminiClient:
     def configured(self) -> bool:
         return bool(self.api_key and self.model)
 
-    def generate(self, system_instruction: str, prompt: str) -> str:
-        """Return Gemini's text answer, or raise AIUnavailable."""
+    def generate(self, system_instruction: str, prompt: str,
+                 timeout_seconds: Optional[float] = None) -> str:
+        """Return Gemini's text answer, or raise AIUnavailable.
+        timeout_seconds: what is left of the request budget (a retry gets less than the full 20 s)."""
+        timeout = self.timeout_seconds if timeout_seconds is None else max(0.1, timeout_seconds)
         if not self.api_key:
             raise AIUnavailable("not_configured: GEMINI_API_KEY is not set")
         if not self.model:
@@ -48,10 +51,10 @@ class GeminiClient:
         headers = {"x-goog-api-key": self.api_key, "Content-Type": "application/json"}
 
         try:
-            with httpx.Client(timeout=self.timeout_seconds, transport=self._transport) as client:
+            with httpx.Client(timeout=timeout, transport=self._transport) as client:
                 response = client.post(GEMINI_URL.format(model=self.model), json=body, headers=headers)
         except httpx.TimeoutException:
-            raise AIUnavailable(f"timeout: no answer within {self.timeout_seconds:g} seconds") from None
+            raise AIUnavailable(f"timeout: no answer within {timeout:g} seconds") from None
         except httpx.HTTPError as error:
             raise AIUnavailable(f"network: {type(error).__name__}") from None
 

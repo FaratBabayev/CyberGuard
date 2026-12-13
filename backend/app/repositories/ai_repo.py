@@ -56,15 +56,16 @@ def insert_output(connection: psycopg.Connection, *, output_type: str, status: s
         return cursor.fetchone()
 
 
-def latest_success(connection: psycopg.Connection, *, output_type: str,
-                   analysis_id: Optional[int] = None, incident_id: Optional[int] = None) -> Optional[dict]:
-    """The newest successful output for an incident or an analysis, or None."""
+def latest_shown(connection: psycopg.Connection, *, output_type: str,
+                 analysis_id: Optional[int] = None, incident_id: Optional[int] = None) -> Optional[dict]:
+    """The newest text shown to users (Gemini success or rule-based fallback), or None.
+    Fallbacks are included so a page reload still shows what the user saw."""
     column, value = ("incident_id", incident_id) if incident_id is not None else ("analysis_id", analysis_id)
     with connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
             f"""
             SELECT {OUTPUT_COLUMNS} FROM ai_outputs
-            WHERE output_type = %s AND {column} = %s AND status = 'success'
+            WHERE output_type = %s AND {column} = %s AND status IN ('success', 'fallback')
             ORDER BY created_at DESC, id DESC LIMIT 1
             """,
             (output_type, value),

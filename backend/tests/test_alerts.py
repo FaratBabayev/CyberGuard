@@ -197,7 +197,8 @@ def test_three_ai_failures_in_a_row_send_one_alert(db_url, tmp_path):
     incident_id = incident_ids(client, upload(client, "web_access_sample.log")["analysisId"])[0]
 
     for _ in range(2):
-        assert client.post(f"/api/v1/incidents/{incident_id}/explanation").status_code == 503
+        response = client.post(f"/api/v1/incidents/{incident_id}/explanation")
+        assert response.json()["data"]["explanation"]["source"] == "fallback"
     assert sender.messages == []
     client.post(f"/api/v1/incidents/{incident_id}/explanation")
     assert sender.messages == [
@@ -306,3 +307,16 @@ def test_settings_read_telegram_values_and_hide_them():
     assert settings.telegram_bot_token == FAKE_TOKEN
     assert settings.telegram_chat_id == "-100123"
     assert FAKE_TOKEN not in repr(settings)
+
+
+def test_wrong_gemini_model_counts_as_an_ai_failure(db_url, tmp_path):
+    """Live trigger in RUNBOOK.md: a wrong GEMINI_MODEL makes Gemini answer HTTP 404."""
+    sender = FakeSender()
+    app = make_app(db_url, tmp_path, sender)
+    app.state.ai_client = FakeGemini(fail_reason="http_404: NOT_FOUND")
+    client = signed_in_client(app)
+    incident_id = incident_ids(client, upload(client, "web_access_sample.log")["analysisId"])[0]
+    for _ in range(3):
+        response = client.post(f"/api/v1/incidents/{incident_id}/explanation")
+        assert response.json()["data"]["explanation"]["source"] == "fallback"
+    assert len(sender.messages) == 1 and "http_404" in sender.messages[0]

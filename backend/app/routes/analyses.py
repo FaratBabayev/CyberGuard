@@ -125,8 +125,11 @@ def get_summary(request: Request, analysis_id: int = Path(..., ge=1),
 @router.post("/analyses/{analysis_id}/summary")
 def create_summary(request: Request, analysis_id: int = Path(..., ge=1),
                    user: dict = Depends(require_analyst)):
-    """Ask Gemini for a short summary of this analysis (FR-19). 503 AI_UNAVAILABLE when AI fails (FR-21)."""
+    """Ask Gemini for a short summary of this analysis (FR-19). When AI fails or breaks the output
+    rules, a labelled rule-based summary is returned with source "fallback" (FR-21)."""
     data = summaries.summarize_analysis(request.app.state.settings.database_url,
                                         request.app.state.ai_client, analysis_id,
                                         alerts=request.app.state.alerts)
+    if data["source"] == "fallback":
+        return success_response({"summary": data}, "AI was unavailable; a rule-based summary is shown instead.")
     return success_response({"summary": data}, "AI summary created.")
