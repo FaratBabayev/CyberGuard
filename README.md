@@ -32,8 +32,8 @@ CSCI 3509 Introduction to Software Engineering, ADA University — team Digital 
 - **Detection rules**: failed login bursts, a successful login after failures, repeated application errors, repeated HTTP 5xx errors. Severity Low / Medium / High / Critical.
 - **Sign-in and roles**: every API call checks the user on the server. **Analysts** upload files, change statuses and ask the AI; **viewers** only read. Sessions use an HttpOnly cookie; passwords are stored as scrypt hashes.
 - **Dashboard**: statistics, incident list with filters, incident details with evidence, status changes (Open / Investigating / Resolved), analysis history. Works from 360 px to 1920 px wide.
-- **AI** (optional): incident explanations and analysis summaries from Gemini. Everything keeps working without AI.
-- **Alerts and monitoring**: Telegram alerts for Critical incidents, bursts of server errors and repeated AI failures; a separate health checker.
+- **AI** (optional): incident explanations and analysis summaries from Gemini, checked against output rules. If the answer fails, a labelled rule-based text is shown instead (see [AI_DESIGN.md](AI_DESIGN.md)). Everything keeps working without AI.
+- **Alerts and monitoring**: six metrics (API response time, error rate, failed health checks, Critical incidents per hour, AI latency, AI fallback rate) with thresholds and reasons, shown in the **System health** panel and sent to Telegram as `[ALERT]` / `[RESOLVED]` messages that name the runbook section. See [MONITORING.md](MONITORING.md) and [RUNBOOK.md](RUNBOOK.md).
 
 ## Technology
 
@@ -128,7 +128,7 @@ All settings come from environment variables or `.env` (FR-29). Secrets are neve
 | `TELEGRAM_CHAT_ID` | for alerts | empty | Team group ID (starts with `-`) |
 | `SESSION_HOURS` | no | `8` | Hours until a session ends (D-16) |
 | `COOKIE_SECURE` | no | `false` | `true` adds the cookie `Secure` flag; use it behind HTTPS |
-| `HEALTH_CHECK_URL` | health checker | `http://127.0.0.1:8000/health` | Backend address to watch |
+| `HEALTH_CHECK_URL` | health checker | `http://127.0.0.1:8001/health` | Backend address to watch |
 | `HEALTH_CHECK_INTERVAL_SECONDS` | health checker | `60` | Time between checks (FR-25) |
 
 **Getting the Telegram values:** message @BotFather, send `/newbot` and copy the token. Add the bot to your team group, send `/start@YourBotName` there, open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and copy the number after `"chat":{"id":`.
@@ -137,15 +137,15 @@ All settings come from environment variables or `.env` (FR-29). Secrets are neve
 
 1. **Backend and dashboard** (one server serves both):
    ```powershell
-   python -m uvicorn backend.app.main:create_app --factory --reload
+   python -m uvicorn backend.app.main:create_app --factory --reload --port 8001
    ```
-   Open **http://127.0.0.1:8000/** for the dashboard and http://127.0.0.1:8000/docs for the API.
-   If port 8000 is taken (`WinError 10013`), add `--port 8001` and use that port everywhere.
+   Open **http://127.0.0.1:8001/** for the dashboard and http://127.0.0.1:8001/docs for the API.
+   The project uses port **8001** everywhere (8000 is blocked on the demo laptop).
 
 2. **Health checker** in a second terminal (ideally on a second computer, D-08):
    ```powershell
    python -m monitoring.health_checker
-   python -m monitoring.health_checker --url http://192.168.1.20:8000/health --interval 10
+   python -m monitoring.health_checker --url http://192.168.1.20:8001/health --interval 10
    ```
    To reach the backend from another computer, start it with `--host 0.0.0.0` and allow the port in the firewall.
 
@@ -165,7 +165,7 @@ Then follow [frontend/MANUAL_TEST_CHECKLIST.md](frontend/MANUAL_TEST_CHECKLIST.m
 ```powershell
 python -m pytest backend/tests/test_config.py backend/tests/test_db.py backend/tests/test_health.py backend/tests/test_upload.py backend/tests/test_parser.py backend/tests/test_events_storage.py backend/tests/test_detection.py backend/tests/test_api_queries.py
 ```
-Manual check: upload each file from `samples/` in http://127.0.0.1:8000/docs and compare with the expected numbers in [samples/README.md](samples/README.md).
+Manual check: upload each file from `samples/` in http://127.0.0.1:8001/docs and compare with the expected numbers in [samples/README.md](samples/README.md).
 
 **AI, alerts and monitoring — Farid**
 ```powershell
@@ -267,3 +267,10 @@ About 8 minutes. Before the demo: empty database (`TRUNCATE analyses RESTART IDE
 | [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) | The original roadmap written at the start |
 | [frontend/MANUAL_TEST_CHECKLIST.md](frontend/MANUAL_TEST_CHECKLIST.md) | Browser test steps |
 | [samples/README.md](samples/README.md) | What each sample file contains and should produce |
+| [USE_CASES.md](USE_CASES.md) | Six use cases with the demo step that shows each |
+| [AI_DESIGN.md](AI_DESIGN.md) | Why and how the AI is used: sanitizer, output rules, retry, fallback |
+| [AI_EVALUATION.md](AI_EVALUATION.md) | Measured AI output quality on a 32-case test set |
+| [AI_USE_DISCLOSURE.md](AI_USE_DISCLOSURE.md) | How AI tools were used to build the project (draft for the team to complete) |
+| [MONITORING.md](MONITORING.md) | The six metrics, thresholds, reasons and alert flow |
+| [RUNBOOK.md](RUNBOOK.md) | What to do for each alert (RB-01 to RB-09) and how to trigger it live |
+| [PRESENTATION_OUTLINE.md](PRESENTATION_OUTLINE.md) | The 10-minute talk: who speaks when, and which demo proves each claim |
