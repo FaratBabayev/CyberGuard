@@ -24,6 +24,21 @@ Automated checks live in `backend/tests/test_frontend.py` (page structure, XSS r
 
 Write **OK** or the problem next to each step.
 
+## 0. Sign-in and roles (D-16)
+
+Create the users first (setup step 6 in `README.md`). The server is the real check; these steps confirm the browser experience.
+
+| # | Step | Expected |
+|---|---|---|
+| 0.1 | Open http://127.0.0.1:8001/ without signing in | Redirected to the sign-in page. |
+| 0.2 | Sign in with a wrong password | "The username or password is wrong." The password field is cleared. |
+| 0.3 | Sign in as the **analyst** | Dashboard opens. The header shows the username, an `analyst` badge and **Sign out**. |
+| 0.4 | Open an incident link, sign out, open the same link again, sign in | After signing in you are back on that incident. |
+| 0.5 | Sign in as the **viewer** | Blue read-only notice. No upload form, no status form, no **Explain with AI** / **Summarize with AI** buttons. Data and saved AI text are visible. |
+| 0.6 | As the viewer, open http://127.0.0.1:8001/docs and try `PATCH /api/v1/incidents/1/status` | 403 `FORBIDDEN` (the server refuses even though the browser hid the button). |
+| 0.7 | F12 → Application → Cookies | `cg_session` is marked HttpOnly and SameSite Strict. Nothing is stored in Local Storage. |
+| 0.8 | Click **Sign out**, then press the browser's Back button | The page cannot load data and returns to the sign-in page. |
+
 ## 1. Empty state
 
 | # | Step | Expected |
