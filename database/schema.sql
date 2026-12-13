@@ -107,6 +107,30 @@ CREATE UNIQUE INDEX IF NOT EXISTS sent_alerts_one_critical_per_incident
     ON sent_alerts (incident_id)
     WHERE alert_type = 'CRITICAL_INCIDENT';
 
+-- Sign-in (D-16). Users are created with scripts/manage_users.py; there are no seed users.
+-- password_hash is "scrypt$n$r$p$salt$hash" (never the password). Two roles: analyst changes
+-- data (upload, status, AI); viewer only reads.
+CREATE TABLE IF NOT EXISTS users (
+    id            BIGSERIAL PRIMARY KEY,
+    username      TEXT NOT NULL UNIQUE CHECK (username ~ '^[a-z0-9_.-]{3,32}$'),
+    password_hash TEXT NOT NULL CHECK (password_hash LIKE 'scrypt$%'),
+    role          TEXT NOT NULL CHECK (role IN ('analyst', 'viewer')),
+    is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Server-side sessions. Only the SHA-256 of the cookie token is stored, so a copy of this
+-- table cannot be used to sign in. Deleting a user deletes their sessions.
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash CHAR(64) PRIMARY KEY CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    user_id    BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    CHECK (expires_at > created_at)
+);
+
+CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS sent_alerts_key_sent_at ON sent_alerts (alert_key, sent_at);
 CREATE INDEX IF NOT EXISTS parsed_events_analysis ON parsed_events (analysis_id);
 CREATE INDEX IF NOT EXISTS incidents_analysis ON incidents (analysis_id);
