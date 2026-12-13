@@ -14,15 +14,17 @@ from fastapi.staticfiles import StaticFiles
 from backend.app.ai.gemini_client import GeminiClient
 from backend.app.alerts.rules import AlertService
 from backend.app.alerts.telegram import TelegramSender
+from backend.app.auth.limits import LoginLimiter
 from backend.app.config import Settings, load_settings
-from backend.app.errors import register_error_handlers
+from backend.app.errors import error_response, register_error_handlers
 from backend.app.logging_config import configure_logging
-from backend.app.routes import analyses, health, incidents, stats
+from backend.app.routes import analyses, auth, health, incidents, stats
 
 logger = logging.getLogger("cyberguard.app")
 
 # The dashboard (plain HTML, CSS and JavaScript) lives in <project root>/frontend.
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
+SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 
 
 def create_app(settings: Optional[Settings] = None) -> FastAPI:
@@ -46,11 +48,25 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         TelegramSender(settings.telegram_bot_token, settings.telegram_chat_id),
         database_url=settings.database_url,
     )
+    app.state.login_limiter = LoginLimiter()  # D-16: 5 failed sign-ins per username+IP in 15 min
     register_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(auth.router)
     app.include_router(analyses.router)
     app.include_router(incidents.router)
     app.include_router(stats.router)
+
+    @app.middleware("http")
+    async def reject_foreign_origin(request, call_next):
+        """CSRF defence in depth (D-16): the cookie is SameSite=Strict, and a state-changing request
+        that says it comes from another site is refused. Requests without Origin (curl, tests) pass."""
+        origin = request.headers.get("origin")
+        if request.method not in SAFE_METHODS and origin is not None:
+            own = f"{request.url.scheme}://{request.headers.get('host', '')}"
+            if origin != own:
+                return error_response(403, "FORBIDDEN_ORIGIN",
+                                      "This request came from another website and was refused.")
+        return await call_next(request)
 
     @app.middleware("http")
     async def add_security_headers(request, call_next):

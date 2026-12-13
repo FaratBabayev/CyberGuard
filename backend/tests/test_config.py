@@ -74,3 +74,19 @@ def test_upload_limit_can_be_set_and_rejects_bad_values():
 def test_settings_repr_hides_database_password():
     settings = load_settings(env_file=None, environ={"DATABASE_URL": VALID_URL})
     assert "secret-pass-123" not in repr(settings)
+
+
+def test_sign_in_settings_have_safe_defaults():
+    settings = load_settings(env_file=None, environ={"DATABASE_URL": VALID_URL})
+    assert settings.session_hours == 8
+    assert settings.cookie_secure is False
+
+
+def test_sign_in_settings_are_read_and_checked():
+    settings = load_settings(env_file=None, environ={"DATABASE_URL": VALID_URL, "SESSION_HOURS": "2",
+                                                     "COOKIE_SECURE": "true"})
+    assert (settings.session_hours, settings.cookie_secure) == (2, True)
+    with pytest.raises(ConfigError, match="COOKIE_SECURE"):
+        load_settings(env_file=None, environ={"DATABASE_URL": VALID_URL, "COOKIE_SECURE": "maybe"})
+    with pytest.raises(ConfigError, match="SESSION_HOURS"):
+        load_settings(env_file=None, environ={"DATABASE_URL": VALID_URL, "SESSION_HOURS": "0"})

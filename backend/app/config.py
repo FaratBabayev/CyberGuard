@@ -17,6 +17,7 @@ DEFAULT_LOG_DIR = PROJECT_ROOT / "logs"
 DEFAULT_UPLOAD_DIR = PROJECT_ROOT / "uploads" / "tmp"
 DEFAULT_MAX_UPLOAD_MB = 5
 DEFAULT_AI_TIMEOUT_SECONDS = 20  # FR-21: no answer within 20 seconds counts as a failure
+DEFAULT_SESSION_HOURS = 8        # D-16: one working day, then sign in again
 ALLOWED_LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 POSTGRES_URL_PREFIXES = ("postgresql://", "postgres://")
 
@@ -40,6 +41,9 @@ class Settings:
     # Telegram alerts (Phase 10). Without both values, alerts are logged instead of sent.
     telegram_bot_token: Optional[str] = field(default=None, repr=False)
     telegram_chat_id: Optional[str] = field(default=None, repr=False)
+    # Sign-in (D-16). COOKIE_SECURE=true adds the Secure flag; keep false for http://127.0.0.1.
+    session_hours: int = DEFAULT_SESSION_HOURS
+    cookie_secure: bool = False
 
     @property
     def max_upload_bytes(self) -> int:
@@ -109,7 +113,21 @@ def load_settings(
         ai_timeout_seconds=_positive_int(values, "AI_TIMEOUT_SECONDS", DEFAULT_AI_TIMEOUT_SECONDS),
         telegram_bot_token=_clean(values, "TELEGRAM_BOT_TOKEN"),
         telegram_chat_id=_clean(values, "TELEGRAM_CHAT_ID"),
+        session_hours=_positive_int(values, "SESSION_HOURS", DEFAULT_SESSION_HOURS),
+        cookie_secure=_bool(values, "COOKIE_SECURE", False),
     )
+
+
+def _bool(values: Mapping[str, Optional[str]], name: str, default: bool) -> bool:
+    """Read true/false (also 1/0, yes/no), or use the default when it is not set."""
+    raw = _clean(values, name)
+    if raw is None:
+        return default
+    if raw.lower() in ("true", "1", "yes"):
+        return True
+    if raw.lower() in ("false", "0", "no"):
+        return False
+    raise ConfigError(f"{name} must be true or false.")
 
 
 def _positive_int(values: Mapping[str, Optional[str]], name: str, default: int) -> int:
