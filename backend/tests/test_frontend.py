@@ -190,3 +190,12 @@ def test_ai_panel_labels_ai_and_fallback_text_differently():
     assert 'output.source === "fallback"' in utils and "output.reason" in utils
     css = (FRONTEND_DIR / "css" / "styles.css").read_text(encoding="utf-8")
     assert ".ai-fallback" in css and ".ai-gemini" in css
+
+
+def test_severity_chart_is_built_without_innerhtml_or_inline_styles():
+    """Design polish: the chart uses DOM calls only; widths are set through the style property."""
+    dashboard = (FRONTEND_DIR / "js" / "dashboard.js").read_text(encoding="utf-8")
+    assert "renderSeverityChart(byId(\"severity-chart\")" in dashboard
+    assert "fill.style.width" in dashboard and "innerHTML" not in dashboard
+    index = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'id="severity-chart"' in index and "style=" not in index.split('id="severity-chart"')[1][:80]
