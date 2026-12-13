@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.config import Settings
 from backend.app.main import create_app
+from backend.tests.auth_helpers import offline_user, sign_in
 from database.init_db import apply_schema
 
 SAMPLES = Path(__file__).resolve().parents[2] / "samples"
@@ -30,7 +31,9 @@ def db_url(empty_test_schema: str) -> str:
 def _client(tmp_path: Path, database_url: str) -> TestClient:
     settings = Settings(database_url=database_url, log_dir=tmp_path / "logs",
                         upload_dir=tmp_path / "tmp")
-    return TestClient(create_app(settings))
+    if database_url == UNUSED_DATABASE_URL:  # no database: sign-in cannot work, use a fixed user
+        return TestClient(offline_user(create_app(settings)))
+    return sign_in(TestClient(create_app(settings)), "analyst")
 
 
 def _upload(client: TestClient, path: Path) -> int:

@@ -15,6 +15,7 @@ from backend.app.config import Settings
 from backend.app.db import connect
 from backend.app.main import create_app
 from backend.tests.ai_fakes import SAMPLES
+from backend.tests.auth_helpers import offline_user, sign_in
 from database.init_db import apply_schema
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,7 +35,7 @@ def offline_client(tmp_path: Path) -> TestClient:
     """An app without a database, for checks that never reach PostgreSQL."""
     settings = Settings(database_url=UNUSED_DATABASE_URL, log_dir=tmp_path / "logs",
                         upload_dir=tmp_path / "uploads")
-    return TestClient(create_app(settings), raise_server_exceptions=False)
+    return TestClient(offline_user(create_app(settings)), raise_server_exceptions=False)
 
 
 # --- 1. Secrets (FR-29) ---
@@ -147,7 +148,7 @@ def db_client(empty_test_schema: str, tmp_path: Path) -> TestClient:
     apply_schema(empty_test_schema)
     settings = Settings(database_url=empty_test_schema, log_dir=tmp_path / "logs",
                         upload_dir=tmp_path / "uploads")
-    client = TestClient(create_app(settings))
+    client = sign_in(TestClient(create_app(settings)), "analyst")
     client.database_url = empty_test_schema
     return client
 

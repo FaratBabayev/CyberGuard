@@ -17,6 +17,7 @@ from backend.app.config import Settings, load_settings
 from backend.app.db import connect
 from backend.app.main import create_app
 from backend.tests.ai_fakes import FakeGemini, SAMPLES, incident_ids
+from backend.tests.auth_helpers import signed_in_client
 from database.init_db import apply_schema
 
 FAKE_TOKEN = "123456:TEST-token-not-real"
@@ -68,7 +69,7 @@ def db_url(empty_test_schema: str) -> str:
 
 def test_each_new_critical_incident_sends_one_alert_with_the_required_fields(db_url, tmp_path):
     sender = FakeSender()
-    client = TestClient(make_app(db_url, tmp_path, sender))
+    client = signed_in_client(make_app(db_url, tmp_path, sender))
     result = upload(client, "auth_sample.log")
 
     assert len(result["criticalIncidentIds"]) == 2
@@ -84,7 +85,7 @@ def test_each_new_critical_incident_sends_one_alert_with_the_required_fields(db_
 
 def test_low_severity_incidents_send_no_alert(db_url, tmp_path):
     sender = FakeSender()
-    client = TestClient(make_app(db_url, tmp_path, sender))
+    client = signed_in_client(make_app(db_url, tmp_path, sender))
     upload(client, "web_access_sample.log")  # one Low incident
     assert sender.messages == []
 
@@ -92,7 +93,7 @@ def test_low_severity_incidents_send_no_alert(db_url, tmp_path):
 def test_same_incident_id_is_alerted_only_once(db_url, tmp_path):
     sender = FakeSender()
     app = make_app(db_url, tmp_path, sender)
-    result = upload(TestClient(app), "auth_sample.log")
+    result = upload(signed_in_client(app), "auth_sample.log")
     app.state.alerts.notify_critical_incidents(result["criticalIncidentIds"])  # again
     app.state.alerts.notify_critical_incidents(result["criticalIncidentIds"])  # and again
     assert len(sender.messages) == 2
@@ -105,7 +106,7 @@ def test_same_incident_id_is_alerted_only_once(db_url, tmp_path):
 
 def test_cooldown_does_not_block_other_critical_incidents(db_url, tmp_path):
     sender = FakeSender()
-    client = TestClient(make_app(db_url, tmp_path, sender))
+    client = signed_in_client(make_app(db_url, tmp_path, sender))
     upload(client, "auth_sample.log")
     upload(client, "auth_sample.log")  # a second analysis: two new Critical incident IDs
     assert len(sender.messages) == 4
@@ -114,7 +115,7 @@ def test_cooldown_does_not_block_other_critical_incidents(db_url, tmp_path):
 def test_failed_send_is_not_marked_as_sent(db_url, tmp_path):
     sender = FakeSender(accept=False)
     app = make_app(db_url, tmp_path, sender)
-    result = upload(TestClient(app), "auth_sample.log")
+    result = upload(signed_in_client(app), "auth_sample.log")
     with connect(db_url) as connection:
         count, = connection.execute("SELECT count(*) FROM sent_alerts").fetchone()
     assert count == 0  # so a later retry is still possible
@@ -192,7 +193,7 @@ def test_three_ai_failures_in_a_row_send_one_alert(db_url, tmp_path):
     sender = FakeSender()
     app = make_app(db_url, tmp_path, sender)
     app.state.ai_client = FakeGemini(fail_reason="timeout: no answer within 20 seconds")
-    client = TestClient(app)
+    client = signed_in_client(app)
     incident_id = incident_ids(client, upload(client, "web_access_sample.log")["analysisId"])[0]
 
     for _ in range(2):
@@ -212,7 +213,7 @@ def test_a_success_resets_the_ai_failure_count(db_url, tmp_path):
     app = make_app(db_url, tmp_path, sender)
     fake = FakeGemini(fail_reason="http_503: UNAVAILABLE")
     app.state.ai_client = fake
-    client = TestClient(app)
+    client = signed_in_client(app)
     incident_id = incident_ids(client, upload(client, "web_access_sample.log")["analysisId"])[0]
     explain = f"/api/v1/incidents/{incident_id}/explanation"
 
@@ -230,7 +231,7 @@ def test_missing_api_key_is_not_counted_as_an_ai_failure(db_url, tmp_path):
     sender = FakeSender()
     app = make_app(db_url, tmp_path, sender)
     app.state.ai_client = FakeGemini(fail_reason="not_configured: GEMINI_API_KEY is not set")
-    client = TestClient(app)
+    client = signed_in_client(app)
     incident_id = incident_ids(client, upload(client, "web_access_sample.log")["analysisId"])[0]
     for _ in range(4):
         client.post(f"/api/v1/incidents/{incident_id}/explanation")

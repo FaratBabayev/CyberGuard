@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from backend.app.ai.gemini_client import AIUnavailable
 from backend.app.config import Settings
 from backend.app.main import create_app
+from backend.tests.auth_helpers import sign_in
 
 SAMPLES = Path(__file__).resolve().parents[2] / "samples"
 
@@ -44,7 +45,7 @@ def make_client(database_url: str, tmp_path: Path, ai_client) -> TestClient:
                         upload_dir=tmp_path / "uploads")
     app = create_app(settings)
     app.state.ai_client = ai_client
-    return TestClient(app)
+    return sign_in(TestClient(app), "analyst")
 
 
 def upload(client: TestClient, name: str) -> dict:

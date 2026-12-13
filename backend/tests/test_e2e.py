@@ -13,6 +13,7 @@ from backend.app.alerts.rules import AlertService
 from backend.app.config import Settings
 from backend.app.main import create_app
 from backend.tests.ai_fakes import SAMPLES, FakeGemini
+from backend.tests.auth_helpers import sign_in
 from database.init_db import apply_schema
 
 
@@ -36,7 +37,7 @@ def system(empty_test_schema: str, tmp_path: Path):
     sender, gemini = FakeSender(), FakeGemini()
     app.state.ai_client = gemini
     app.state.alerts = AlertService(sender, database_url=empty_test_schema, run_in_background=False)
-    return TestClient(app), sender, gemini, tmp_path
+    return sign_in(TestClient(app), "analyst"), sender, gemini, tmp_path
 
 
 def upload(client: TestClient, name: str) -> dict:
