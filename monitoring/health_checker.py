@@ -10,7 +10,7 @@ every 10 minutes (FR-28a), and it sends one message when the backend is back.
 Run it (from the project folder, with the virtual environment active):
     python -m monitoring.health_checker                 # checks every 60 s until Ctrl+C
     python -m monitoring.health_checker --once          # one check, then exit
-    python -m monitoring.health_checker --url http://192.168.1.20:8000/health
+    python -m monitoring.health_checker --url http://192.168.1.20:8001/health
 
 Settings come from environment variables or .env: HEALTH_CHECK_URL,
 HEALTH_CHECK_INTERVAL_SECONDS, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
@@ -28,7 +28,7 @@ from dotenv import load_dotenv
 
 from backend.app.alerts.telegram import TelegramSender
 
-DEFAULT_URL = "http://127.0.0.1:8000/health"
+DEFAULT_URL = "http://127.0.0.1:8001/health"
 DEFAULT_INTERVAL_SECONDS = 60
 REQUEST_TIMEOUT_SECONDS = 5
 FAILURES_BEFORE_ALERT = 3
