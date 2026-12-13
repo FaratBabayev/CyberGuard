@@ -249,3 +249,54 @@ tbody tr:hover { background: #f8fafc; }
 }
 .ai-block { margin: 1rem 0 1.5rem; }
 #ai-section .button, .ai-block .button { margin-top: 0.25rem; }
+/* Sign-in (D-16) */
+.user-chip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; color: #fff; }
+.user-chip[hidden] { display: none; }
+.user-name { font-weight: 600; }
+.role-analyst { background: #dce6ff; color: #14213d; }
+.role-viewer { background: #e4f6ea; color: #1d6b39; }
+.button.small { padding: 0.25rem 0.6rem; font-size: 0.875rem; }
+.site-header .button.small { background: transparent; border-color: #dce6ff; color: #fff; }
+.site-header .button.small:hover { background: rgba(255, 255, 255, 0.12); }
+.login-panel { max-width: 420px; margin: 2rem auto; }
+.login-form { display: grid; gap: 0.75rem; margin: 1rem 0 0.5rem; }
+.login-form .button { justify-self: start; }
+/* Viewers: hide controls they cannot use (the server still checks every request). */
+.viewer-note { display: none; }
+body[data-role="viewer"] .viewer-note {
+  display: block;
+  background: var(--info-bg);
+  color: var(--info-text);
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+}
+body[data-role="viewer"] .analyst-only { display: none; }
+
+/* AI source badge (FR-21): AI text and the rule-based fallback look different. */
+.ai-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+.ai-gemini { background: #e8eef9; color: #1f3b6b; border-color: #9fb3d9; }
+.ai-fallback { background: #fff4d6; color: #7a5200; border-color: #d9b45c; }
+.ai-text.is-fallback { border-left-color: #d9a400; background: #fffbef; }
+
+/* System health panel (MON-5): one card per metric; colour only adds to the text status. */
+.metric-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.metric-card { border: 1px solid #d6dbe4; border-radius: 8px; padding: 0.75rem; background: #fff; }
+.metric-head { display: flex; justify-content: space-between; align-items: center; margin: 0; }
+.metric-name { font-size: 1rem; margin: 0.25rem 0; }
+.metric-value { font-size: 1.5rem; font-weight: 700; margin: 0.25rem 0; }
+.metric-breach { border-color: #b3261e; background: #fdecea; }
+.metric-ok { border-color: #2e7d32; }
+.metric-insufficient_data, .metric-external { border-style: dashed; }
+.alert-list { list-style: none; padding: 0; margin: 0; }
+.alert-list li { padding: 0.35rem 0; border-bottom: 1px solid #eef1f5; }
+
+/* Severity chart (design polish): plain CSS bars, readable at 360 px. */
+.bar-chart { display: grid; gap: 0.4rem; max-width: 40rem; }
+.bar-row { display: grid; grid-template-columns: 5.5rem 1fr 3rem; gap: 0.5rem; align-items: center; }
+.bar-track { background: #eef1f5; border-radius: 4px; height: 0.9rem; overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 4px; min-width: 2px; background: #6b7a90; }
+.bar-fill.severity-low { background: #5b8def; }
+.bar-fill.severity-medium { background: #d9a400; }
+.bar-fill.severity-high { background: #e0712b; }
+.bar-fill.severity-critical { background: #b3261e; }
+.bar-count { text-align: right; font-variant-numeric: tabular-nums; }

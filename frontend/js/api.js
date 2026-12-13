@@ -4,6 +4,10 @@
  * The frontend is served by the same FastAPI server as the API (decision D-12),
  * so every URL is relative and no CORS setup is needed. No secrets live here.
  *
+ * Sign-in (D-16): the session is an HttpOnly cookie that JavaScript cannot read; the browser
+ * sends it by itself (same origin). When the server answers 401 UNAUTHENTICATED, the user is
+ * sent to the sign-in page and comes back to the same page afterwards.
+ *
  * Every API response uses the same envelope:
  *   success: { success: true, message, data, meta? }
  *   error:   { success: false, error: { code, message, details? } }
@@ -41,6 +45,9 @@ async function request(path, options) {
 
   if (!response.ok || !body || body.success !== true) {
     const error = body && body.error ? body.error : {};
+    if (response.status === 401 && error.code === "UNAUTHENTICATED" && !onSignInPage()) {
+      goToSignIn();
+    }
     throw new ApiError(
       error.message || `The server returned an unexpected response (HTTP ${response.status}).`,
       error.code || "UNEXPECTED_RESPONSE",
@@ -49,6 +56,16 @@ async function request(path, options) {
     );
   }
   return body;
+}
+
+function onSignInPage() {
+  return window.location.pathname.endsWith("/login.html");
+}
+
+/** Open the sign-in page; after signing in, the user returns to this page. */
+function goToSignIn() {
+  const here = window.location.pathname.replace(/^\/+/, "") || "index.html";
+  window.location.assign(`login.html?next=${encodeURIComponent(here + window.location.search)}`);
 }
 
 /** Build a query string, skipping empty values. */
@@ -62,8 +79,28 @@ function toQuery(params) {
 }
 
 const api = {
+  login(username, password) {
+    return request(`${API_BASE}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+  },
+
+  logout() {
+    return request(`${API_BASE}/auth/logout`, { method: "POST" });
+  },
+
+  me() {
+    return request(`${API_BASE}/auth/me`);
+  },
+
   getStats(analysisId) {
     return request(`${API_BASE}/dashboard/stats${toQuery({ analysisId })}`);
+  },
+
+  getMonitoring() {
+    return request(`${API_BASE}/monitoring/metrics`);
   },
 
   listIncidents({ severity, status, analysisId, page, limit }) {

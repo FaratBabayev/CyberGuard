@@ -15,10 +15,16 @@
         <a href="index.html">Dashboard</a>
         <a href="analyses.html">Analysis history</a>
       </nav>
+      <div id="user-chip" class="user-chip" hidden>
+        <span id="user-name" class="user-name"></span>
+        <span id="user-role" class="badge"></span>
+        <button id="sign-out" class="button small" type="button">Sign out</button>
+      </div>
     </div>
   </header>
 
   <main class="container">
+    <p class="viewer-note" role="note">You are signed in as a <strong>viewer</strong>: you can read everything, but only an analyst can upload files, change a status or ask the AI.</p>
     <p><a href="index.html">&larr; Back to dashboard</a></p>
     <div id="incident-message" aria-live="polite"></div>
 
@@ -33,7 +39,7 @@
         <strong>Evidence count</strong> is every event that belongs to the burst, so it can be larger.
       </p>
 
-      <form id="status-form" class="status-form">
+      <form id="status-form" class="status-form analyst-only">
         <label for="status-select">Change status</label>
         <select id="status-select" name="status">
           <option value="Open">Open</option>
@@ -50,7 +56,7 @@
       <p class="muted small-text">Gemini explains why this may be suspicious, the possible risks and next steps.
         It only receives sanitized facts (rule, counts, time window, masked IP), never log lines or usernames.
         AI text can be wrong: check it against the evidence.</p>
-      <button id="ai-explain-button" class="button" type="button">Explain with AI</button>
+      <button id="ai-explain-button" class="button analyst-only" type="button">Explain with AI</button>
       <div id="ai-message" aria-live="polite"></div>
       <div id="ai-output"></div>
     </section>
@@ -69,6 +75,7 @@
 
   <script src="js/utils.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/session.js"></script>
   <script src="js/incident-detail.js"></script>
 </body>
 </html>

@@ -54,30 +54,49 @@ Each functional requirement from the project proposal, where it is implemented a
 
 | ID | Requirement (short) | Priority | Implementation | Verification | Status |
 |---|---|---|---|---|---|
-| FR-18 | AI explanation: why suspicious, risks, 2+ investigation steps, evidence only | Must | `ai/explanations.py`, `ai/gemini_client.py`, POST `/api/v1/incidents/{id}/explanation`, AI panel in `incident.html` | `test_ai_explanations.py` (prompt and endpoint), browser test with a fake model; live: `test_ai_live.py` | Done — live check |
-| FR-19 | AI summary of one analysis, about 150 words, incidents by severity | Should | `ai/summaries.py` (word limit enforced), POST `/api/v1/analyses/{id}/summary` | `test_ai_explanations.py` (400-word answer cut to 150) | Done — live check |
+| FR-18 | AI explanation: why suspicious, risks, 2+ investigation steps, evidence only | Must | `ai/explanations.py`, `ai/gemini_client.py`, output rules E1–E7 in `ai/validation.py`, POST `/api/v1/incidents/{id}/explanation`, AI panel in `incident.html` | `test_ai_explanations.py` (prompt and endpoint), `test_ai_validation.py` (each rule), `scripts/evaluate_ai.py` (test set); live: `test_ai_live.py` | Done — live check |
+| FR-19 | AI summary of one analysis, about 150 words, incidents by severity | Should | `ai/summaries.py`, `ai/validation.py`: the first line must be `Incidents: Critical N, High N, Medium N, Low N.` with the **database** counts; ≤150 words, cut after the counts line (never cutting it); POST `/api/v1/analyses/{id}/summary` | `test_ai_explanations.py` (400-word answer cut to 150, counts line kept), `test_ai_validation.py` | Done — live check |
 | FR-20 | Sanitized payload only: rule, counts, window, severity, masked IP, normalized message; no file, raw lines or usernames | Must | `ai/sanitizer.py` (`check_payload` refuses to send if a username or full IP remains) | `test_sanitizer.py` (every sample, including `xss_test.log`) | Done |
-| FR-21 | On AI failure or 20 s timeout: show incidents and "AI unavailable", keep the analysis, log the failure | Must | `ai/runner.py` (503 `AI_UNAVAILABLE`, stored as `unavailable`), 20 s timeout in `gemini_client.py`, AI panels in the frontend | `test_ai_fallback.py` (timeout, HTTP errors, blocked, no key), `test_e2e.py` (everything works with AI down) | Done |
+| FR-21 | On AI failure or 20 s timeout: show the incidents and a fallback text labelled "AI unavailable", keep the analysis, log the failure | Must | `ai/runner.py`: one retry only within the 20 s budget, then a rule-based text from `ai/fallback.py`, stored with status `fallback` and the failure reason, returned as HTTP 200 with `source: "fallback"` and the label "Fallback (AI unavailable)"; the failure is logged and counted for FR-27 | `test_ai_fallback.py` (timeout, HTTP errors, blocked, no key, retry rules, 20 s budget, saved fallback after reload), `test_ai_fallback_texts.py` (every fallback passes the output rules), `test_e2e.py` (everything works with AI down) | Done |
 
 ## Monitoring, alerts and secrets
 
 | ID | Requirement (short) | Priority | Implementation | Verification | Status |
 |---|---|---|---|---|---|
-| FR-22 | Telegram alert for each Critical incident with incident ID, analysis ID, type, severity, time | Must | `alerts/rules.py`, `alerts/telegram.py`, called after upload in `routes/analyses.py` | `test_alerts.py`, `test_e2e.py` (fake Telegram); live: upload `auth_sample.log` | Done — live check |
+| FR-22 | Telegram alert for each Critical incident with incident ID, analysis ID, type, severity, time | Must | `alerts/rules.py` (`[ALERT][BUSINESS] FR-22 …` with runbook RB-07), `alerts/telegram.py`, called after upload in `routes/analyses.py` | `test_alerts.py`, `test_e2e.py` (fake Telegram); live: upload `auth_sample.log` | Done — live check |
 | FR-23 | Log unhandled exceptions and AI failures with time, endpoint, error type | Must | `errors.py` (500 handler), `ai/runner.py`, `logging_config.py` (`logs/cyberguard.log`) | `test_security.py` (unhandled error logged with endpoint and type, not shown to the user), `test_ai_fallback.py` (AI failure in the log file) | Done |
 | FR-24 | GET `/health` with backend and database status | Must | `routes/health.py` | `test_health.py` (200 ok / 503 degraded) | Done |
 | FR-25 | Separate health checker: every 60 s, alert after 3 failed checks | Must | `monitoring/health_checker.py` | `test_health_checker.py`; ran as a real process (alert after exactly 3 failures); live: second computer | Done — live check |
-| FR-26 | Alert on 5 unhandled HTTP 500 errors within 5 minutes | Must | `alerts/rules.py` (`record_server_error`), `errors.py` | `test_alerts.py` (4 vs 5, older than 5 min not counted, 400/404 not counted) | Done |
-| FR-27 | Alert on 3 AI failures in a row | Must | `alerts/rules.py` (`record_ai_result`), `ai/runner.py` | `test_alerts.py` (2 vs 3, success resets, missing key not counted), `test_e2e.py` | Done |
+| FR-26 | Alert on 5 unhandled HTTP 500 errors within 5 minutes | Must | `alerts/rules.py` (`record_server_error`, message `[ALERT][SYSTEM] FR-26 … = 5 in 5 min`, RB-08), `errors.py` | `test_alerts.py` (4 vs 5, older than 5 min not counted, 400/404 not counted); **tests only** (no live trigger, stated in RUNBOOK.md) | Done — tests only |
+| FR-27 | Alert on 3 AI failures in a row | Must | `alerts/rules.py` (`record_ai_result`, message `[ALERT][AI] FR-27 …`, RB-09), `ai/runner.py` | `test_alerts.py` (2 vs 3, success resets, missing key not counted, wrong model counts), `test_e2e.py`; live: wrong `GEMINI_MODEL` | Done — live check |
 | FR-28a | Suppress duplicate operational alerts for 10 minutes | Should | `alerts/cooldown.py`; health checker repeats at most every 10 min | `test_cooldown.py` (9:59 suppressed, 10:01 sent), `test_alerts.py`, `test_health_checker.py` | Done |
 | FR-28b | Critical incident alert at most once per incident ID | Should | `repositories/alerts_repo.py` (unique index in `sent_alerts`, survives restarts) | `test_alerts.py` (same ID 3 times → 1 alert; other IDs not blocked) | Done |
+| FR-21 (monitoring part) | Failed AI calls counted for alerts and metric M6 | Must | `ai/runner.py`, `monitoring/evaluator.py` (M5, M6) | `test_evaluator.py::test_m5_and_m6_use_stored_ai_rows`, `test_ai_fallback.py` | Done |
+| MON-1 | Request response times and status codes, route template only | Must | `monitoring/request_metrics.py`, middleware in `main.py` | `test_metrics.py` (window, p95, exclusions, 503 counted, no raw IDs) | Done |
+| MON-2 | Six metrics with thresholds, reasons and runbook sections (M1–M6) | Must | `monitoring/thresholds.py`, `monitoring/evaluator.py`, `repositories/metrics_repo.py` | `test_evaluator.py` (each threshold at / above / below, minimum samples, DB down = no data, recovery once) | Done |
+| MON-3 | Every alert states metric, value, threshold and runbook; `[RESOLVED]` on recovery | Must | `alerts/rules.py` (`metric_breach`, `metric_resolved`), `monitoring/health_checker.py`, `sent_alerts` columns | `test_metric_alerts.py`, `test_alerts.py`, `test_e2e.py`, `test_health_checker.py` | Done |
+| MON-4 | Metrics endpoint and System health panel on the dashboard | Should | `routes/monitoring.py`, `frontend/js/monitoring.js`, `frontend/index.html` | `test_monitoring_api.py`, `test_authorization.py` (MATRIX), `test_frontend.py` | Done |
+| MON-5 | Runbook with a section per alert, real triggers or "tests only" | Must | `RUNBOOK.md`, `MONITORING.md` | `test_monitoring_docs.py` (every anchor in code exists in the runbook) | Done |
+| MON-6 | Request helper for the live M2 trigger (password typed, never an argument) | Should | `scripts/send_requests.py` | `test_send_requests.py` | Done |
+| AI-6 | AI evaluation: test set, script, numbers in AI_EVALUATION.md | Should | `evaluation/`, `scripts/evaluate_ai.py`, `AI_EVALUATION.md` | `test_ai_evaluation.py`; real-Gemini section still to be filled in by the team | Done — real run open |
+| DOC-1 | Use cases, AI design, disclosure draft, presentation outline | Should | `USE_CASES.md`, `AI_DESIGN.md`, `AI_USE_DISCLOSURE.md` (draft), `PRESENTATION_OUTLINE.md` | manual review | Done — team completes the disclosure |
 | FR-29 | Secrets from environment / `.env` only; never in frontend, committed files or logs | Must | `config.py`, `.env.example` (secrets empty), `.gitignore`, `scripts/security_check.py` | `test_security.py` (scanner on the project and on planted secrets), `test_config.py`, `test_alerts.py` / `test_ai_fallback.py` (token and key never in logs) | Done |
+
+## Security additions (rubric: login and roles checked on the server)
+
+Not part of FR-01 … FR-29; added in the final iteration (decision D-16). They do not change any FR.
+
+| ID | Requirement (short) | Implementation | Verification | Status |
+|---|---|---|---|---|
+| SEC-01 | Sign-in with username and password; session in an HttpOnly cookie; sign-out ends it on the server | `auth/passwords.py` (scrypt), `auth/sessions.py`, `routes/auth.py`, `users`/`sessions` tables, `scripts/manage_users.py`, `frontend/login.html` | `test_auth_api.py`, `test_auth_passwords.py`, `test_manage_users.py`, `test_db.py` | Done |
+| SEC-02 | Roles checked on the server: analyst changes data, viewer only reads | `auth/dependencies.py` (`current_user`, `require_analyst`) on every `/api/v1` route | `test_authorization.py` (every route × anonymous/viewer/analyst; guard test for new routes) | Done |
+| SEC-03 | Audit: who uploaded an analysis and who last changed an incident's status | `analyses.created_by`, `incidents.status_changed_by` | `test_authorization.py` | Done |
 
 ## Requirements that needed decisions
 
 | Topic | Decision |
 |---|---|
-| Authentication | Not required by any FR; the mock tokens from the original API were removed, because a token in browser JavaScript would break FR-29 (D-01). |
+| Authentication | First removed (D-01): no FR needs it and a token in browser JavaScript would break FR-29. **Added back in the final iteration as D-16** with an HttpOnly session cookie, which JavaScript cannot read, so FR-29 still holds (SEC-01 … SEC-03). |
 | Manual incident creation and deletion | Removed: incidents come only from detection rules; only the status can change (D-02). |
 | 5 MB | Means 5 × 1024 × 1024 bytes (D-13). |
 | Analysis deletion | Not provided; FR-17 asks only to view analyses (D-15). |

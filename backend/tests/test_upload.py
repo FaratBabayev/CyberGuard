@@ -12,6 +12,7 @@ from starlette.datastructures import UploadFile
 
 from backend.app.config import Settings
 from backend.app.main import create_app
+from backend.tests.auth_helpers import offline_user, sign_in
 from backend.app.services.upload_service import UploadLimits, handle_upload
 from backend.app.services.upload_validator import sanitize_filename
 from database.init_db import apply_schema
@@ -36,7 +37,9 @@ def _client(tmp_path: Path, database_url: str = UNUSED_DATABASE_URL) -> TestClie
         log_dir=tmp_path / "logs",
         upload_dir=tmp_path / "tmp",
     )
-    return TestClient(create_app(settings))
+    if database_url == UNUSED_DATABASE_URL:  # no database: sign-in cannot work, use a fixed user
+        return TestClient(offline_user(create_app(settings)))
+    return sign_in(TestClient(create_app(settings)), "analyst")
 
 
 def _post(client: TestClient, filename: str, content: bytes):

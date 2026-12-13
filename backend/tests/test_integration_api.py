@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.config import Settings
 from backend.app.main import create_app
+from backend.tests.auth_helpers import sign_in
 from database.init_db import apply_schema
 
 SAMPLES = Path(__file__).resolve().parents[2] / "samples"
@@ -44,7 +45,7 @@ def client(empty_test_schema: str, tmp_path: Path) -> TestClient:
     apply_schema(empty_test_schema)
     settings = Settings(database_url=empty_test_schema, log_dir=tmp_path / "logs",
                         upload_dir=tmp_path / "uploads")
-    test_client = TestClient(create_app(settings))
+    test_client = sign_in(TestClient(create_app(settings)), "analyst")
     test_client.upload_dir = tmp_path / "uploads"  # used to check temp files are removed
     return test_client
 

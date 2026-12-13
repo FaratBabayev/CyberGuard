@@ -15,11 +15,17 @@
         <a href="index.html" aria-current="page">Dashboard</a>
         <a href="analyses.html">Analysis history</a>
       </nav>
+      <div id="user-chip" class="user-chip" hidden>
+        <span id="user-name" class="user-name"></span>
+        <span id="user-role" class="badge"></span>
+        <button id="sign-out" class="button small" type="button">Sign out</button>
+      </div>
     </div>
   </header>
 
   <main class="container">
-    <section class="panel" aria-labelledby="upload-title">
+    <p class="viewer-note" role="note">You are signed in as a <strong>viewer</strong>: you can read everything, but only an analyst can upload files, change a status or ask the AI.</p>
+    <section class="panel analyst-only" aria-labelledby="upload-title">
       <h1 id="upload-title">Analyze a log file</h1>
       <p class="muted">Upload a <strong>.log</strong> or <strong>.txt</strong> file up to 5 MB. Supported formats: authentication (syslog), application error and web access logs.</p>
       <form id="upload-form" class="upload-form">
@@ -35,6 +41,8 @@
       <h2 id="stats-title">Overview</h2>
       <div id="stats-message" aria-live="polite"></div>
       <div id="stats-cards" class="cards"></div>
+      <h3>Incidents by severity</h3>
+      <div id="severity-chart" class="bar-chart" aria-label="Incidents by severity"></div>
       <div class="two-columns">
         <div>
           <h3>Incidents by status</h3>
@@ -45,6 +53,15 @@
           <div id="recent-analyses"></div>
         </div>
       </div>
+    </section>
+
+    <section class="panel" aria-labelledby="monitoring-title">
+      <h2 id="monitoring-title">System health</h2>
+      <p class="muted small-text">Six metrics with their thresholds. Alerts are sent to Telegram and explained in RUNBOOK.md.</p>
+      <div id="monitoring-message" aria-live="polite"></div>
+      <div id="monitoring-cards" class="metric-grid"></div>
+      <h3>Recent alerts</h3>
+      <div id="monitoring-alerts"></div>
     </section>
 
     <section class="panel" aria-labelledby="incidents-title">
@@ -90,7 +107,9 @@
 
   <script src="js/utils.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/session.js"></script>
   <script src="js/dashboard.js"></script>
+  <script src="js/monitoring.js"></script>
   <script src="js/incidents.js"></script>
   <script src="js/upload.js"></script>
 </body>

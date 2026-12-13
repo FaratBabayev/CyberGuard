@@ -5,7 +5,7 @@ suspicious flags. If any step fails, nothing is stored (FR-03 to FR-05, FR-07, F
 """
 import logging
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 import psycopg
 
@@ -20,7 +20,7 @@ logger = logging.getLogger("cyberguard.analysis")
 
 
 def save_parsed_upload(temp_path: Path, original_name: str, size_bytes: int, *,
-                       database_url: str, upload_year: int) -> dict:
+                       database_url: str, upload_year: int, created_by: Optional[int] = None) -> dict:
     """Parse the temporary file, run detection and store the results. Called by upload_service."""
     summary = parse_file(temp_path, upload_year)
     if not summary.events:
@@ -31,7 +31,7 @@ def save_parsed_upload(temp_path: Path, original_name: str, size_bytes: int, *,
         )
 
     analysis_id, incidents, incident_ids, suspicious_count = _save(
-        database_url, original_name, size_bytes, summary
+        database_url, original_name, size_bytes, summary, created_by
     )
     counts = {level: 0 for level in SEVERITY_LEVELS}
     for incident in incidents:
@@ -62,7 +62,7 @@ def save_parsed_upload(temp_path: Path, original_name: str, size_bytes: int, *,
 
 
 def _save(database_url: str, original_name: str, size_bytes: int,
-          summary: ParseSummary) -> Tuple[int, List[Incident], List[int], int]:
+          summary: ParseSummary, created_by: Optional[int] = None) -> Tuple[int, List[Incident], List[int], int]:
     """Store the analysis in one transaction. Returns (analysis ID, incidents, incident IDs, suspicious count)."""
     try:
         with connect(database_url) as connection:
@@ -73,6 +73,7 @@ def _save(database_url: str, original_name: str, size_bytes: int,
                 total_lines=summary.total_lines,
                 skipped_lines=summary.skipped_lines,
                 event_count=len(summary.events),
+                created_by=created_by,
             )
             events_repo.insert_events(connection, analysis_id, summary.events)
             ids_by_line = events_repo.fetch_event_ids_by_line(connection, analysis_id)

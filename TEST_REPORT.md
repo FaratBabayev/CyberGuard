@@ -80,6 +80,26 @@ Reference run: Python 3.13, PostgreSQL 16, Linux. Result: **368 passed, 1 skippe
 | Rare test failure (database deadlock): an alert thread from one test could still write to the test database while the next test reset it | Tests now run alert jobs immediately instead of in a background thread (`backend/tests/conftest.py`); 5 full runs in a row pass |
 | The secret scan flagged the fake password in `test_config.py` | Line marked `# security-check: ignore (fake test value)` |
 
+## 5b. Automated results of the rubric-improvement branch
+
+Branch `feat/rubric-improvements`, after the monitoring work: **636 passed, 1 skipped** (full
+`python -m pytest`), security check passed before every commit. The skipped test is the live Gemini test
+(`test_ai_live.py`), which needs a real key. The team runs the real-Gemini evaluation with
+`python scripts\evaluate_ai.py --client gemini --delay 4` and fills in AI_EVALUATION.md.
+
+New live checks for the team (add the results in section 6):
+
+| ID | Check | How (see RUNBOOK.md) | Expected | Result |
+|---|---|---|---|---|
+| L6 | M4 Critical incidents per hour | Upload `samples\auth_sample.log` twice | `[ALERT][BUSINESS] … M4 …`, RB-04 | |
+| L7 | M6 AI fallback rate and FR-27 | Wrong `GEMINI_MODEL`, restart, 5 × Explain with AI | Fallback badge each time; `[ALERT][AI]` FR-27 after 3, M6 after 5 | |
+| L8 | M2 error rate (handled 503) | `python scripts\send_requests.py --count 30`, stop PostgreSQL, press Enter | `[ALERT][SYSTEM] M2 …`; after PostgreSQL restarts `[RESOLVED]` | |
+| L9 | M3 health checker | Checker on the second computer (`--url http://<IP>:8001/health`), stop the backend | `[ALERT][SYSTEM] M3 …` after 3 failed checks; `[RESOLVED]` after restart | |
+| L10 | Real-Gemini AI evaluation | `python scripts\evaluate_ai.py --client gemini --delay 4` | AI_EVALUATION.md real section filled in | |
+
+Covered by automated tests only (no honest live trigger): M1 (`test_evaluator.py`, `test_metrics.py`),
+M5 (`test_evaluator.py`), FR-26 (`test_alerts.py`).
+
 ## 6. Live checks with the real services (done by the team)
 
 These cannot run in the automated tests, because they need personal keys or a second computer. Fill in the result and keep a screenshot for each.
@@ -89,7 +109,7 @@ These cannot run in the automated tests, because they need personal keys or a se
 | L1 | Gemini explanation (FR-18) | `.env` with `GEMINI_API_KEY`; `$env:CYBERGUARD_LIVE_AI="1"; python -m pytest backend/tests/test_ai_live.py -v -s`; then **Explain with AI** in the dashboard | Text with the three headings and at least two numbered steps | |
 | L2 | Gemini summary (FR-19) | **Summarize with AI** on the `auth_sample.log` analysis | Summary of about 150 words or fewer with incidents by severity | |
 | L3 | Telegram Critical alerts (FR-22, FR-28b) | `.env` with the bot token and chat ID; upload `samples/auth_sample.log` | 2 `[ALERT] CRITICAL incident #…` messages, no repeats | |
-| L4 | Health checker (FR-25, FR-28a) | Checker on a second computer (`--url http://<IP>:8000/health`); stop the backend for about 4 minutes, then start it | `[ALERT] … not responding` after 3 failed checks, `[OK]` after the restart | |
+| L4 | Health checker (FR-25, M3, FR-28a) | Checker on a second computer (`--url http://<IP>:8001/health`); stop the backend for about 4 minutes, then start it | `[ALERT][SYSTEM] M3 failed health checks = 3 …` after 3 failed checks, `[RESOLVED][SYSTEM] M3 …` after the restart | |
 | L5 | AI failure alert (FR-27) | Set a wrong `GEMINI_API_KEY`, restart, click **Explain with AI** 3 times | Dashboard shows "AI is unavailable"; 1 `[WARNING]` message | |
 | L6 | Other browsers | Firefox and Edge, sections 2, 5 and 7 of `frontend/MANUAL_TEST_CHECKLIST.md` | Same behaviour as in Chromium | |
 

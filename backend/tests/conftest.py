@@ -11,7 +11,17 @@ from backend.app.alerts.rules import AlertService
 from backend.app.config import ConfigError, load_settings
 from backend.app.db import connect
 
-TABLE_NAMES = ("analyses", "parsed_events", "incidents", "ai_outputs", "sent_alerts")
+TABLE_NAMES = ("analyses", "parsed_events", "incidents", "ai_outputs", "sent_alerts", "users", "sessions")
+
+
+@pytest.fixture(autouse=True)
+def metrics_only_when_asked(monkeypatch):
+    """The API does not evaluate metrics after each request in tests: a test that wants the
+    evaluator calls Monitor.evaluate() itself. Otherwise the database metrics (for example M4
+    after two sample uploads) would add alerts to tests that count the messages they expect."""
+    from backend.app.monitoring.evaluator import Monitor
+
+    monkeypatch.setattr(Monitor, "maybe_evaluate", lambda self, force=False: None)
 
 
 @pytest.fixture(autouse=True)
@@ -53,6 +63,6 @@ def empty_test_schema(test_database_url: str) -> str:
     with connect(test_database_url) as connection:
         connection.execute(
             "DROP TABLE IF EXISTS sent_alerts, ai_outputs, incident_events, parsed_events, "
-            "incidents, analyses CASCADE"
+            "incidents, analyses, sessions, users CASCADE"
         )
     return test_database_url

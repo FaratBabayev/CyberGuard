@@ -10,7 +10,7 @@ every 10 minutes (FR-28a), and it sends one message when the backend is back.
 Run it (from the project folder, with the virtual environment active):
     python -m monitoring.health_checker                 # checks every 60 s until Ctrl+C
     python -m monitoring.health_checker --once          # one check, then exit
-    python -m monitoring.health_checker --url http://192.168.1.20:8000/health
+    python -m monitoring.health_checker --url http://192.168.1.20:8001/health
 
 Settings come from environment variables or .env: HEALTH_CHECK_URL,
 HEALTH_CHECK_INTERVAL_SECONDS, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
@@ -28,7 +28,7 @@ from dotenv import load_dotenv
 
 from backend.app.alerts.telegram import TelegramSender
 
-DEFAULT_URL = "http://127.0.0.1:8000/health"
+DEFAULT_URL = "http://127.0.0.1:8001/health"
 DEFAULT_INTERVAL_SECONDS = 60
 REQUEST_TIMEOUT_SECONDS = 5
 FAILURES_BEFORE_ALERT = 3
@@ -82,8 +82,9 @@ class HealthChecker:
         healthy, reason = self.check()
         if healthy:
             if self.alert_active:
-                self.sender.send_alert(f"[OK] CyberGuard backend is responding again "
-                                       f"(down since {_utc_text(self.first_failure_at)}).")
+                self.sender.send_alert(f"[RESOLVED][SYSTEM] M3 failed health checks = 0 (threshold >= "
+                                       f"{FAILURES_BEFORE_ALERT}). Backend responding again, down since "
+                                       f"{_utc_text(self.first_failure_at)}. Runbook: RUNBOOK.md#rb-03")
                 logger.info("Backend recovered")
             elif self.failures_in_a_row:
                 logger.info("Backend healthy again after %d failed check(s)", self.failures_in_a_row)
@@ -99,9 +100,9 @@ class HealthChecker:
         logger.warning("Health check failed (%d in a row): %s", self.failures_in_a_row, reason)
 
         if self.failures_in_a_row >= FAILURES_BEFORE_ALERT and self._may_alert():
-            message = (f"[ALERT] CyberGuard backend is not responding: {self.failures_in_a_row} "
-                       f"failed health checks since {_utc_text(self.first_failure_at)} "
-                       f"(last: {reason}).")
+            message = (f"[ALERT][SYSTEM] M3 failed health checks = {self.failures_in_a_row} in a row "
+                       f"(threshold >= {FAILURES_BEFORE_ALERT}; since {_utc_text(self.first_failure_at)}; "
+                       f"last: {reason}). Runbook: RUNBOOK.md#rb-03")
             if self.sender.send_alert(message):
                 self.alert_active = True
                 self._last_alert_clock = self._clock()

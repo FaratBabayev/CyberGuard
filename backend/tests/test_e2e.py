@@ -13,6 +13,7 @@ from backend.app.alerts.rules import AlertService
 from backend.app.config import Settings
 from backend.app.main import create_app
 from backend.tests.ai_fakes import SAMPLES, FakeGemini
+from backend.tests.auth_helpers import sign_in
 from database.init_db import apply_schema
 
 
@@ -36,7 +37,7 @@ def system(empty_test_schema: str, tmp_path: Path):
     sender, gemini = FakeSender(), FakeGemini()
     app.state.ai_client = gemini
     app.state.alerts = AlertService(sender, database_url=empty_test_schema, run_in_background=False)
-    return TestClient(app), sender, gemini, tmp_path
+    return sign_in(TestClient(app), "analyst"), sender, gemini, tmp_path
 
 
 def upload(client: TestClient, name: str) -> dict:
@@ -64,7 +65,7 @@ def test_full_journey_from_upload_to_dashboard(system):
 
     # 3. Telegram: one alert per Critical incident (FR-22), nothing for Low ones.
     assert len(sender.messages) == 2
-    assert all(message.startswith("[ALERT] CRITICAL incident #") for message in sender.messages)
+    assert all(message.startswith("[ALERT][BUSINESS] FR-22 Critical incident #") for message in sender.messages)
 
     # 4. Dashboard statistics add up (FR-12).
     stats = client.get("/api/v1/dashboard/stats").json()["data"]
@@ -99,7 +100,8 @@ def test_everything_keeps_working_when_ai_is_down(system):
 
     for _ in range(3):
         response = client.post(f"/api/v1/incidents/{incident_id}/explanation")
-        assert response.status_code == 503  # FR-21: clear "AI unavailable" answer
+        assert response.status_code == 200  # FR-21: a labelled rule-based fallback
+        assert response.json()["data"]["explanation"]["label"] == "Fallback (AI unavailable)"
 
     # Detection, details, dashboard and history are unaffected.
     assert client.get(f"/api/v1/incidents/{incident_id}").status_code == 200
@@ -107,4 +109,4 @@ def test_everything_keeps_working_when_ai_is_down(system):
     assert client.get(f"/api/v1/analyses/{auth['analysisId']}").status_code == 200
 
     # 2 Critical alerts + 1 warning for 3 AI failures in a row (FR-27).
-    assert [message.split()[0] for message in sender.messages] == ["[ALERT]", "[ALERT]", "[WARNING]"]
+    assert [message.split()[0] for message in sender.messages] == ["[ALERT][BUSINESS]", "[ALERT][BUSINESS]", "[ALERT][AI]"]

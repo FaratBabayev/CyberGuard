@@ -76,13 +76,16 @@ CREATE TABLE IF NOT EXISTS incident_events (
 );
 
 -- Gemini outputs (FR-18, FR-19). Each row is either an incident explanation or an analysis summary.
--- When status is 'unavailable' (FR-21), content is empty and the analysis is still kept.
+-- status: 'success' = validated Gemini text; 'fallback' = Gemini failed or its answer broke the
+-- output rules, so a rule-based text was stored instead (FR-21); 'unavailable' = rows from older
+-- versions without content. Every AI request stores its duration and, on failure, the reason, so the
+-- AI metrics are computed from stored data.
 CREATE TABLE IF NOT EXISTS ai_outputs (
     id          BIGSERIAL PRIMARY KEY,
     analysis_id BIGINT REFERENCES analyses (id) ON DELETE CASCADE,
     incident_id BIGINT REFERENCES incidents (id) ON DELETE CASCADE,
     output_type TEXT NOT NULL CHECK (output_type IN ('incident_explanation', 'analysis_summary')),
-    status      TEXT NOT NULL CHECK (status IN ('success', 'unavailable')),
+    status      TEXT NOT NULL CHECK (status IN ('success', 'fallback', 'unavailable')),
     content     TEXT,
     model_name  TEXT,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -91,22 +94,75 @@ CREATE TABLE IF NOT EXISTS ai_outputs (
         OR (output_type = 'analysis_summary' AND analysis_id IS NOT NULL))
 );
 
+-- Upgrade path for databases created before the AI evaluation work: new columns and the new status.
+ALTER TABLE ai_outputs ADD COLUMN IF NOT EXISTS latency_ms INTEGER CHECK (latency_ms >= 0);
+ALTER TABLE ai_outputs ADD COLUMN IF NOT EXISTS attempts SMALLINT CHECK (attempts BETWEEN 0 AND 2);
+ALTER TABLE ai_outputs ADD COLUMN IF NOT EXISTS failure_reason TEXT;
+ALTER TABLE ai_outputs DROP CONSTRAINT IF EXISTS ai_outputs_status_check;
+ALTER TABLE ai_outputs ADD CONSTRAINT ai_outputs_status_check
+    CHECK (status IN ('success', 'fallback', 'unavailable'));
+CREATE INDEX IF NOT EXISTS ai_outputs_created ON ai_outputs (created_at);
+
 -- Record of Telegram alerts sent (FR-22, FR-25 to FR-28). Used for the cooldown checks.
 CREATE TABLE IF NOT EXISTS sent_alerts (
     id          BIGSERIAL PRIMARY KEY,
     alert_type  TEXT NOT NULL
-                CHECK (alert_type IN ('CRITICAL_INCIDENT', 'HTTP_500_BURST',
-                                      'AI_FAILURES', 'BACKEND_DOWN')),
-    alert_key   TEXT NOT NULL,           -- for example "incident:42" or "http_500_burst"
+                CHECK (alert_type IN ('CRITICAL_INCIDENT', 'HTTP_500_BURST', 'AI_FAILURES',
+                                      'BACKEND_DOWN', 'METRIC_BREACH', 'METRIC_RESOLVED')),
+    alert_key   TEXT NOT NULL,           -- for example "incident:42", "metric:M2"
     incident_id BIGINT REFERENCES incidents (id) ON DELETE SET NULL,
+    metric      TEXT,                    -- M1..M6 for metric alerts (MONITORING.md)
+    value       DOUBLE PRECISION,
+    threshold   DOUBLE PRECISION,
+    message     TEXT,                    -- the text that was sent (never log content)
     sent_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Upgrade path for databases created before metric alerts (MONITORING.md): the CHECK on
+-- alert_type is replaced by name, and the new columns are added.
+ALTER TABLE sent_alerts ADD COLUMN IF NOT EXISTS metric TEXT;
+ALTER TABLE sent_alerts ADD COLUMN IF NOT EXISTS value DOUBLE PRECISION;
+ALTER TABLE sent_alerts ADD COLUMN IF NOT EXISTS threshold DOUBLE PRECISION;
+ALTER TABLE sent_alerts ADD COLUMN IF NOT EXISTS message TEXT;
+ALTER TABLE sent_alerts DROP CONSTRAINT IF EXISTS sent_alerts_alert_type_check;
+ALTER TABLE sent_alerts ADD CONSTRAINT sent_alerts_alert_type_check
+    CHECK (alert_type IN ('CRITICAL_INCIDENT', 'HTTP_500_BURST', 'AI_FAILURES',
+                          'BACKEND_DOWN', 'METRIC_BREACH', 'METRIC_RESOLVED'));
 
 -- FR-28b: at most one Critical alert per incident. The database enforces this too.
 CREATE UNIQUE INDEX IF NOT EXISTS sent_alerts_one_critical_per_incident
     ON sent_alerts (incident_id)
     WHERE alert_type = 'CRITICAL_INCIDENT';
 
+-- Sign-in (D-16). Users are created with scripts/manage_users.py; there are no seed users.
+-- password_hash is "scrypt$n$r$p$salt$hash" (never the password). Two roles: analyst changes
+-- data (upload, status, AI); viewer only reads.
+CREATE TABLE IF NOT EXISTS users (
+    id            BIGSERIAL PRIMARY KEY,
+    username      TEXT NOT NULL UNIQUE CHECK (username ~ '^[a-z0-9_.-]{3,32}$'),
+    password_hash TEXT NOT NULL CHECK (password_hash LIKE 'scrypt$%'),
+    role          TEXT NOT NULL CHECK (role IN ('analyst', 'viewer')),
+    is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Server-side sessions. Only the SHA-256 of the cookie token is stored, so a copy of this
+-- table cannot be used to sign in. Deleting a user deletes their sessions.
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash CHAR(64) PRIMARY KEY CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    user_id    BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    CHECK (expires_at > created_at)
+);
+
+-- Who uploaded an analysis and who last changed an incident's status (audit, D-16).
+-- SET NULL keeps the data when a user is deleted.
+ALTER TABLE analyses ADD COLUMN IF NOT EXISTS created_by BIGINT REFERENCES users (id) ON DELETE SET NULL;
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS status_changed_by BIGINT REFERENCES users (id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS sent_alerts_key_sent_at ON sent_alerts (alert_key, sent_at);
 CREATE INDEX IF NOT EXISTS parsed_events_analysis ON parsed_events (analysis_id);
 CREATE INDEX IF NOT EXISTS incidents_analysis ON incidents (analysis_id);
