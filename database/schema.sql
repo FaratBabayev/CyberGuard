@@ -76,13 +76,16 @@ CREATE TABLE IF NOT EXISTS incident_events (
 );
 
 -- Gemini outputs (FR-18, FR-19). Each row is either an incident explanation or an analysis summary.
--- When status is 'unavailable' (FR-21), content is empty and the analysis is still kept.
+-- status: 'success' = validated Gemini text; 'fallback' = Gemini failed or its answer broke the
+-- output rules, so a rule-based text was stored instead (FR-21); 'unavailable' = rows from older
+-- versions without content. Every AI request stores its duration and, on failure, the reason, so the
+-- AI metrics are computed from stored data.
 CREATE TABLE IF NOT EXISTS ai_outputs (
     id          BIGSERIAL PRIMARY KEY,
     analysis_id BIGINT REFERENCES analyses (id) ON DELETE CASCADE,
     incident_id BIGINT REFERENCES incidents (id) ON DELETE CASCADE,
     output_type TEXT NOT NULL CHECK (output_type IN ('incident_explanation', 'analysis_summary')),
-    status      TEXT NOT NULL CHECK (status IN ('success', 'unavailable')),
+    status      TEXT NOT NULL CHECK (status IN ('success', 'fallback', 'unavailable')),
     content     TEXT,
     model_name  TEXT,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -90,6 +93,15 @@ CREATE TABLE IF NOT EXISTS ai_outputs (
     CHECK ((output_type = 'incident_explanation' AND incident_id IS NOT NULL)
         OR (output_type = 'analysis_summary' AND analysis_id IS NOT NULL))
 );
+
+-- Upgrade path for databases created before the AI evaluation work: new columns and the new status.
+ALTER TABLE ai_outputs ADD COLUMN IF NOT EXISTS latency_ms INTEGER CHECK (latency_ms >= 0);
+ALTER TABLE ai_outputs ADD COLUMN IF NOT EXISTS attempts SMALLINT CHECK (attempts BETWEEN 0 AND 2);
+ALTER TABLE ai_outputs ADD COLUMN IF NOT EXISTS failure_reason TEXT;
+ALTER TABLE ai_outputs DROP CONSTRAINT IF EXISTS ai_outputs_status_check;
+ALTER TABLE ai_outputs ADD CONSTRAINT ai_outputs_status_check
+    CHECK (status IN ('success', 'fallback', 'unavailable'));
+CREATE INDEX IF NOT EXISTS ai_outputs_created ON ai_outputs (created_at);
 
 -- Record of Telegram alerts sent (FR-22, FR-25 to FR-28). Used for the cooldown checks.
 CREATE TABLE IF NOT EXISTS sent_alerts (

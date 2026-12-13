@@ -32,18 +32,26 @@ def evidence_counts(connection: psycopg.Connection, incident_id: int) -> Dict[st
     return result
 
 
+OUTPUT_COLUMNS = ("id, output_type, status, content, model_name, created_at, latency_ms, attempts, "
+                  "failure_reason")
+
+
 def insert_output(connection: psycopg.Connection, *, output_type: str, status: str,
                   analysis_id: Optional[int] = None, incident_id: Optional[int] = None,
-                  content: Optional[str] = None, model_name: Optional[str] = None) -> dict:
-    """Store one AI result. status is 'success' (with content) or 'unavailable' (content NULL)."""
+                  content: Optional[str] = None, model_name: Optional[str] = None,
+                  latency_ms: Optional[int] = None, attempts: Optional[int] = None,
+                  failure_reason: Optional[str] = None) -> dict:
+    """Store one AI result with its duration, number of Gemini calls and (on failure) the reason."""
     with connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
-            """
-            INSERT INTO ai_outputs (analysis_id, incident_id, output_type, status, content, model_name)
-            VALUES (%s, %s, %s, %s, %s, %s)
-            RETURNING id, output_type, status, content, model_name, created_at
+            f"""
+            INSERT INTO ai_outputs (analysis_id, incident_id, output_type, status, content, model_name,
+                                    latency_ms, attempts, failure_reason)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING {OUTPUT_COLUMNS}
             """,
-            (analysis_id, incident_id, output_type, status, content, model_name),
+            (analysis_id, incident_id, output_type, status, content, model_name,
+             latency_ms, attempts, failure_reason),
         )
         return cursor.fetchone()
 
@@ -55,7 +63,7 @@ def latest_success(connection: psycopg.Connection, *, output_type: str,
     with connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
             f"""
-            SELECT id, output_type, status, content, model_name, created_at FROM ai_outputs
+            SELECT {OUTPUT_COLUMNS} FROM ai_outputs
             WHERE output_type = %s AND {column} = %s AND status = 'success'
             ORDER BY created_at DESC, id DESC LIMIT 1
             """,

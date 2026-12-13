@@ -235,3 +235,33 @@ def test_deleting_a_user_keeps_their_analyses(empty_test_schema: str):
         created_by, = connection.execute("SELECT created_by FROM analyses WHERE id = %s",
                                          (analysis_id,)).fetchone()
     assert created_by is None
+
+
+# --- AI output measurements (AI-1) ---
+
+@pytest.mark.parametrize("columns, values", [
+    ("latency_ms", "-1"),
+    ("attempts", "3"),
+])
+def test_ai_measurements_must_be_plausible(empty_test_schema: str, columns: str, values: str):
+    apply_schema(empty_test_schema)
+    with connect(empty_test_schema) as connection:
+        analysis_id = _analysis(connection)
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with connect(empty_test_schema) as connection:
+            connection.execute(
+                f"INSERT INTO ai_outputs (analysis_id, output_type, status, content, {columns}) "
+                f"VALUES (%s, 'analysis_summary', 'success', 'x', {values})", (analysis_id,))
+
+
+def test_fallback_output_needs_content(empty_test_schema: str):
+    apply_schema(empty_test_schema)
+    with connect(empty_test_schema) as connection:
+        analysis_id = _analysis(connection)
+        connection.execute("INSERT INTO ai_outputs (analysis_id, output_type, status, content, failure_reason) "
+                           "VALUES (%s, 'analysis_summary', 'fallback', 'rule-based text', 'timeout')",
+                           (analysis_id,))
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with connect(empty_test_schema) as connection:
+            connection.execute("INSERT INTO ai_outputs (analysis_id, output_type, status) "
+                               "VALUES (%s, 'analysis_summary', 'fallback')", (analysis_id,))

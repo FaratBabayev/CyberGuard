@@ -160,3 +160,19 @@ def test_api_key_never_appears_in_logs(db_url: str, tmp_path: Path):
     log_text = "".join(path.read_text(encoding="utf-8") for path in (tmp_path / "logs").glob("*.log"))
     assert "http_401" in log_text
     assert FAKE_KEY not in log_text
+
+
+def test_duration_attempts_and_reason_are_stored_for_every_ai_call(db_url: str, tmp_path: Path):
+    """The AI metrics (response time, fallback rate) are computed from these stored values."""
+    fake = FakeGemini()
+    client = make_client(db_url, tmp_path, fake)
+    incident_id = incident_ids(client, upload(client, "auth_sample.log")["analysisId"])[0]
+    client.post(f"/api/v1/incidents/{incident_id}/explanation")
+    fake.fail_reason = "http_500: INTERNAL"
+    client.post(f"/api/v1/incidents/{incident_id}/explanation")
+
+    with connect(db_url) as connection:
+        rows = connection.execute("SELECT status, latency_ms, attempts, failure_reason FROM ai_outputs "
+                                  "ORDER BY id").fetchall()
+    assert rows[0][0] == "success" and rows[0][1] >= 0 and rows[0][2] >= 1 and rows[0][3] is None
+    assert rows[1][0] != "success" and rows[1][1] >= 0 and rows[1][3].startswith("http_500")

@@ -49,19 +49,21 @@ def explain_incident(database_url: str, client: GeminiClient, incident_id: int,
         counts = ai_repo.evidence_counts(connection, incident_id)
 
     # 2. Build and check the sanitized payload. If anything private is left, send nothing.
-    text, reason = None, None
+    text, reason, latency_ms, attempts = None, None, 0, 0
     try:
         payload_json = check_payload(incident_payload(incident, counts, usernames), usernames)
     except UnsafePayload as error:
         reason = f"unsafe_payload: {error}"
     else:
-        text, reason = runner.ask_gemini(client, SYSTEM_INSTRUCTION, build_prompt(payload_json))
+        text, reason, latency_ms = runner.ask_gemini(client, SYSTEM_INSTRUCTION, build_prompt(payload_json))
+        attempts = 1
 
     # 3. Store the result (or the failure) and answer.
     with _database(database_url) as connection:
         saved = runner.record_outcome(connection, client, output_type=OUTPUT_TYPE, text=text,
                                       reason=reason, incident_id=incident_id,
-                                      analysis_id=incident["analysis_id"], alerts=alerts)
+                                      analysis_id=incident["analysis_id"], alerts=alerts,
+                                      latency_ms=latency_ms, attempts=attempts)
     if saved is None:
         raise runner.unavailable_error(reason)
     return saved

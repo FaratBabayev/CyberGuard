@@ -63,20 +63,22 @@ def summarize_analysis(database_url: str, client: GeminiClient, analysis_id: int
     counts = {severity: int(by_severity.get(severity, 0)) for severity in SEVERITY_LEVELS}
 
     # 2. Build and check the sanitized payload. If anything private is left, send nothing.
-    text, reason = None, None
+    text, reason, latency_ms, attempts = None, None, 0, 0
     try:
         payload_json = check_payload(analysis_payload(analysis, counts, suspicious, incidents), usernames)
     except UnsafePayload as error:
         reason = f"unsafe_payload: {error}"
     else:
-        text, reason = runner.ask_gemini(client, SYSTEM_INSTRUCTION, build_prompt(payload_json))
+        text, reason, latency_ms = runner.ask_gemini(client, SYSTEM_INSTRUCTION, build_prompt(payload_json))
+        attempts = 1
         if text is not None:
             text = limit_words(text)
 
     # 3. Store the result (or the failure) and answer.
     with _database(database_url) as connection:
         saved = runner.record_outcome(connection, client, output_type=OUTPUT_TYPE, text=text,
-                                      reason=reason, analysis_id=analysis_id, alerts=alerts)
+                                      reason=reason, analysis_id=analysis_id, alerts=alerts,
+                                      latency_ms=latency_ms, attempts=attempts)
     if saved is None:
         raise runner.unavailable_error(reason)
     return saved
