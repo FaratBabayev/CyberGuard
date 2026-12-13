@@ -47,7 +47,8 @@ INCIDENT_COLUMNS = """
     i.endpoint, i.component, i.normalized_message,
     i.event_count AS peak_count,
     (SELECT count(*) FROM incident_events ie WHERE ie.incident_id = i.id) AS evidence_count,
-    i.window_start, i.window_end, i.created_at, i.updated_at, i.evidence
+    i.window_start, i.window_end, i.created_at, i.updated_at, i.evidence,
+    (SELECT u.username FROM users u WHERE u.id = i.status_changed_by) AS status_changed_by
 """
 
 
@@ -109,10 +110,12 @@ def list_evidence(connection: psycopg.Connection, incident_id: int,
         return cursor.fetchall()
 
 
-def update_status(connection: psycopg.Connection, incident_id: int, status: str) -> bool:
-    """Set the status and updated_at. Returns False if the incident does not exist."""
+def update_status(connection: psycopg.Connection, incident_id: int, status: str,
+                  changed_by: Optional[int] = None) -> bool:
+    """Set the status, updated_at and who changed it. Returns False if the incident does not exist."""
     row = connection.execute(
-        "UPDATE incidents SET status = %s, updated_at = now() WHERE id = %s RETURNING id",
-        (status, incident_id),
+        "UPDATE incidents SET status = %s, updated_at = now(), status_changed_by = %s "
+        "WHERE id = %s RETURNING id",
+        (status, changed_by, incident_id),
     ).fetchone()
     return row is not None

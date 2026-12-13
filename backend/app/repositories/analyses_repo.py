@@ -7,16 +7,16 @@ from psycopg.rows import dict_row
 
 def insert_analysis(connection: psycopg.Connection, *, original_filename: str,
                     file_size_bytes: int, total_lines: int, skipped_lines: int,
-                    event_count: int) -> int:
+                    event_count: int, created_by: Optional[int] = None) -> int:
     """Insert one completed analysis and return its ID."""
     row = connection.execute(
         """
         INSERT INTO analyses (original_filename, file_size_bytes, status,
-                              total_lines, skipped_lines, event_count, completed_at)
-        VALUES (%s, %s, 'completed', %s, %s, %s, now())
+                              total_lines, skipped_lines, event_count, completed_at, created_by)
+        VALUES (%s, %s, 'completed', %s, %s, %s, now(), %s)
         RETURNING id
         """,
-        (original_filename, file_size_bytes, total_lines, skipped_lines, event_count),
+        (original_filename, file_size_bytes, total_lines, skipped_lines, event_count, created_by),
     ).fetchone()
     return int(row[0])
 
@@ -25,7 +25,8 @@ def insert_analysis(connection: psycopg.Connection, *, original_filename: str,
 
 ANALYSIS_COLUMNS = """
     id, original_filename, file_size_bytes, status, total_lines, skipped_lines,
-    event_count, error_message, created_at, completed_at
+    event_count, error_message, created_at, completed_at,
+    (SELECT u.username FROM users u WHERE u.id = analyses.created_by) AS uploaded_by
 """
 
 

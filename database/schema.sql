@@ -129,6 +129,11 @@ CREATE TABLE IF NOT EXISTS sessions (
     CHECK (expires_at > created_at)
 );
 
+-- Who uploaded an analysis and who last changed an incident's status (audit, D-16).
+-- SET NULL keeps the data when a user is deleted.
+ALTER TABLE analyses ADD COLUMN IF NOT EXISTS created_by BIGINT REFERENCES users (id) ON DELETE SET NULL;
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS status_changed_by BIGINT REFERENCES users (id) ON DELETE SET NULL;
+
 CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at);
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS sent_alerts_key_sent_at ON sent_alerts (alert_key, sent_at);

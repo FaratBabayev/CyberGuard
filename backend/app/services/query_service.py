@@ -78,6 +78,7 @@ def _incident_json(row: dict) -> dict:
         "windowEnd": _iso(row["window_end"]),
         "createdAt": _iso(row["created_at"]),
         "updatedAt": _iso(row["updated_at"]),
+        "statusChangedBy": row.get("status_changed_by"),  # username, or None (D-16 audit)
     }
 
 
@@ -115,6 +116,7 @@ def _analysis_json(row: dict, incident_counts: dict, suspicious: int) -> dict:
         "incidentCounts": counts,
         "createdAt": _iso(row["created_at"]),
         "completedAt": _iso(row["completed_at"]),
+        "uploadedBy": row.get("uploaded_by"),  # username, or None (D-16 audit)
     }
 
 
@@ -163,12 +165,13 @@ def incident_detail(database_url: str, incident_id: int, *, evidence_page: int,
     return data
 
 
-def update_incident_status(database_url: str, incident_id: int, status: str) -> dict:
+def update_incident_status(database_url: str, incident_id: int, status: str,
+                           changed_by: Optional[int] = None) -> dict:
     check_choice("status", status, INCIDENT_STATUSES)
     if status is None:
         raise validation_error("status", "status is required.")
     with _database(database_url) as connection:
-        if not incidents_repo.update_status(connection, incident_id, status):
+        if not incidents_repo.update_status(connection, incident_id, status, changed_by):
             raise _not_found("Incident", incident_id)
         row = incidents_repo.get_incident(connection, incident_id)
     return _incident_json(row)

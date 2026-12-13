@@ -73,11 +73,21 @@ Each functional requirement from the project proposal, where it is implemented a
 | FR-28b | Critical incident alert at most once per incident ID | Should | `repositories/alerts_repo.py` (unique index in `sent_alerts`, survives restarts) | `test_alerts.py` (same ID 3 times → 1 alert; other IDs not blocked) | Done |
 | FR-29 | Secrets from environment / `.env` only; never in frontend, committed files or logs | Must | `config.py`, `.env.example` (secrets empty), `.gitignore`, `scripts/security_check.py` | `test_security.py` (scanner on the project and on planted secrets), `test_config.py`, `test_alerts.py` / `test_ai_fallback.py` (token and key never in logs) | Done |
 
+## Security additions (rubric: login and roles checked on the server)
+
+Not part of FR-01 … FR-29; added in the final iteration (decision D-16). They do not change any FR.
+
+| ID | Requirement (short) | Implementation | Verification | Status |
+|---|---|---|---|---|
+| SEC-01 | Sign-in with username and password; session in an HttpOnly cookie; sign-out ends it on the server | `auth/passwords.py` (scrypt), `auth/sessions.py`, `routes/auth.py`, `users`/`sessions` tables, `scripts/manage_users.py`, `frontend/login.html` | `test_auth_api.py`, `test_auth_passwords.py`, `test_manage_users.py`, `test_db.py` | Done |
+| SEC-02 | Roles checked on the server: analyst changes data, viewer only reads | `auth/dependencies.py` (`current_user`, `require_analyst`) on every `/api/v1` route | `test_authorization.py` (every route × anonymous/viewer/analyst; guard test for new routes) | Done |
+| SEC-03 | Audit: who uploaded an analysis and who last changed an incident's status | `analyses.created_by`, `incidents.status_changed_by` | `test_authorization.py` | Done |
+
 ## Requirements that needed decisions
 
 | Topic | Decision |
 |---|---|
-| Authentication | Not required by any FR; the mock tokens from the original API were removed, because a token in browser JavaScript would break FR-29 (D-01). |
+| Authentication | First removed (D-01): no FR needs it and a token in browser JavaScript would break FR-29. **Added back in the final iteration as D-16** with an HttpOnly session cookie, which JavaScript cannot read, so FR-29 still holds (SEC-01 … SEC-03). |
 | Manual incident creation and deletion | Removed: incidents come only from detection rules; only the status can change (D-02). |
 | 5 MB | Means 5 × 1024 × 1024 bytes (D-13). |
 | Analysis deletion | Not provided; FR-17 asks only to view analyses (D-15). |

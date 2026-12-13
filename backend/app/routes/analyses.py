@@ -8,10 +8,11 @@ import logging
 from datetime import datetime, timezone
 from functools import partial
 
-from fastapi import APIRouter, Path, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from starlette.datastructures import UploadFile  # the class the form parser returns
 
 from backend.app.ai import summaries
+from backend.app.auth.dependencies import current_user, require_analyst
 from backend.app.errors import ApiError
 from backend.app.responses import success_response
 from backend.app.services.analysis_service import save_parsed_upload
@@ -49,7 +50,8 @@ async def _read_file_field(request: Request) -> UploadFile:
 
 
 @router.post("/analyses", status_code=201, openapi_extra={"requestBody": UPLOAD_REQUEST_BODY})
-async def create_analysis(request: Request):
+async def create_analysis(request: Request, user: dict = Depends(require_analyst)):
+    """Analyst only (D-16). The role is checked before the request body is read."""
     settings = request.app.state.settings
     limits = UploadLimits(
         max_bytes=settings.max_upload_bytes,
@@ -61,6 +63,7 @@ async def create_analysis(request: Request):
         save_parsed_upload,
         database_url=settings.database_url,
         upload_year=datetime.now(timezone.utc).year,
+        created_by=user["id"],
     )
     try:
         # Early check: reject a clearly oversized request before the body is read.
@@ -85,6 +88,7 @@ async def create_analysis(request: Request):
 @router.get("/analyses")
 def list_analyses(
     request: Request,
+    user: dict = Depends(current_user),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
 ):
@@ -98,6 +102,7 @@ def list_analyses(
 @router.get("/analyses/{analysis_id}")
 def get_analysis(
     request: Request,
+    user: dict = Depends(current_user),
     analysis_id: int = Path(..., ge=1),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
@@ -110,14 +115,16 @@ def get_analysis(
 
 
 @router.get("/analyses/{analysis_id}/summary")
-def get_summary(request: Request, analysis_id: int = Path(..., ge=1)):
+def get_summary(request: Request, analysis_id: int = Path(..., ge=1),
+                user: dict = Depends(current_user)):
     """The latest saved AI summary, or null when none has been requested yet."""
     data = summaries.latest_summary(request.app.state.settings.database_url, analysis_id)
     return success_response({"summary": data}, "AI summary retrieved.")
 
 
 @router.post("/analyses/{analysis_id}/summary")
-def create_summary(request: Request, analysis_id: int = Path(..., ge=1)):
+def create_summary(request: Request, analysis_id: int = Path(..., ge=1),
+                   user: dict = Depends(require_analyst)):
     """Ask Gemini for a short summary of this analysis (FR-19). 503 AI_UNAVAILABLE when AI fails (FR-21)."""
     data = summaries.summarize_analysis(request.app.state.settings.database_url,
                                         request.app.state.ai_client, analysis_id,

@@ -30,7 +30,7 @@ This is the final version of the development plan. The first draft is kept in `I
 
 | ID | Topic | Decision |
 |---|---|---|
-| D-01 | Authentication | Removed. No requirement needs it, and a token in browser JavaScript would break FR-29. |
+| D-01 | Authentication | ~~Removed. No requirement needs it, and a token in browser JavaScript would break FR-29.~~ **Replaced by D-16.** |
 | D-02 | Manual incidents | No manual create/delete; incidents come only from detection rules. Status can be changed (FR-11). |
 | D-03 | Log formats | Authentication syslog, application error log, web Common Log Format (`LOG_FORMATS.md`). |
 | D-04 | Database access | psycopg 3 with plain, parameterized SQL; schema in `database/schema.sql`. |
@@ -45,6 +45,7 @@ This is the final version of the development plan. The first draft is kept in `I
 | D-13 | 5 MB | 5 × 1024 × 1024 bytes. |
 | D-14 | Gemini data policy | Accepted, because only sanitized data is sent (FR-20). |
 | D-15 | Deleting analyses | Not provided (FR-17 only asks to view them). |
+| D-16 | Sign-in and roles (replaces D-01) | Server-side sessions: a random token in an **HttpOnly, SameSite=Strict** cookie (`cg_session`, 8 h), so JavaScript never sees it and FR-29's concern behind D-01 is solved. The database keeps only the SHA-256 of the token and **scrypt** password hashes. Roles: **analyst** (upload, change status, request AI) and **viewer** (read only). Every `/api/v1` route checks the role on the server (401/403); `/health`, the static pages and sign-in stay public. Users are created with `scripts/manage_users.py` (passwords typed in, never in arguments or `.env`). 5 failed sign-ins per username+IP in 15 min → 429. Unsafe requests from a foreign `Origin` → 403. Uploads and status changes record the user. |
 
 ## Changes from the first roadmap
 
