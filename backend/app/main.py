@@ -5,6 +5,7 @@ Start the server from the project root with:
 A factory is used so that importing this module does not read .env or open logs.
 """
 import logging
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -18,6 +19,7 @@ from backend.app.auth.limits import LoginLimiter
 from backend.app.config import Settings, load_settings
 from backend.app.errors import error_response, register_error_handlers
 from backend.app.logging_config import configure_logging
+from backend.app.monitoring.request_metrics import RequestMetrics
 from backend.app.routes import analyses, auth, health, incidents, stats
 
 logger = logging.getLogger("cyberguard.app")
@@ -49,12 +51,31 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         database_url=settings.database_url,
     )
     app.state.login_limiter = LoginLimiter()  # D-16: 5 failed sign-ins per username+IP in 15 min
+    app.state.request_metrics = RequestMetrics()  # M1 response time, M2 error rate (MONITORING.md)
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(analyses.router)
     app.include_router(incidents.router)
     app.include_router(stats.router)
+
+    @app.middleware("http")
+    async def measure_api_requests(request, call_next):
+        """M1/M2: time every /api/v1 request and keep its final status, handled 5xx included.
+        The route template is recorded (never the raw path), so IDs do not end up in metrics."""
+        if not request.url.path.startswith("/api/"):
+            return await call_next(request)
+        started = time.perf_counter()
+        status = 500  # an exception escaping here becomes a 500 in the outer error middleware
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            route = request.scope.get("route")
+            template = getattr(route, "path", None) or "<no route>"
+            app.state.request_metrics.record(request.method, template, status,
+                                             (time.perf_counter() - started) * 1000)
 
     @app.middleware("http")
     async def reject_foreign_origin(request, call_next):
