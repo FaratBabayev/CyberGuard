@@ -1,8 +1,10 @@
-"""AI summary of one log analysis (FR-19): about 150 words at most, from sanitized data only (FR-20)."""
+"""AI summary of one log analysis (FR-19): at most 150 words, starting with the incident counts
+line, from sanitized data only (FR-20)."""
 import logging
 from typing import Optional
 
 from backend.app.ai import runner
+from backend.app.ai.validation import SUMMARY_MAX_WORDS, cut_summary
 from backend.app.ai.gemini_client import GeminiClient
 from backend.app.ai.sanitizer import UnsafePayload, analysis_payload, check_payload, incident_payload
 from backend.app.errors import ApiError
@@ -13,28 +15,23 @@ from backend.app.services.severity import SEVERITY_LEVELS
 logger = logging.getLogger("cyberguard.ai")
 
 OUTPUT_TYPE = "analysis_summary"
-WORD_LIMIT = 150
+WORD_LIMIT = SUMMARY_MAX_WORDS
 MAX_INCIDENTS_READ = 50  # the payload keeps the 10 most severe; reading 50 is plenty to choose from
 
 SYSTEM_INSTRUCTION = f"""You are a security analyst assistant inside CyberGuard, a log analysis tool.
 You receive a JSON summary of ONE analyzed log file: line and event counts, incident counts by
 severity and the most severe incidents found by fixed detection rules.
-Write a summary of at most {WORD_LIMIT} words in plain text (no Markdown symbols, no lists of more
-than three items). State the number of incidents for each severity level, then the most important
-findings, most severe first. If there are no incidents, say so plainly.
-Use only the facts in the JSON. IP addresses are partly masked on purpose; do not guess the rest."""
+Write a summary of at most {WORD_LIMIT} words in plain text (no Markdown symbols such as #, *, | or
+backticks, no lists of more than three items).
+The FIRST line must be exactly in this form, with the numbers from incidentCountsBySeverity:
+Incidents: Critical N, High N, Medium N, Low N.
+After that line, describe the most important findings, most severe first. If there are no incidents,
+say so plainly. Use only the facts in the JSON. IP addresses are partly masked on purpose; do not
+guess the rest. Never write user names."""
 
 
 def build_prompt(payload_json: str) -> str:
     return f"Analysis data (JSON):\n{payload_json}"
-
-
-def limit_words(text: str, limit: int = WORD_LIMIT) -> str:
-    """Keep the summary near the limit even if the model writes too much (FR-19)."""
-    words = text.split()
-    if len(words) <= limit + 20:  # "about 150 words": allow a small margin
-        return text
-    return " ".join(words[:limit]).rstrip(",;:") + " …"
 
 
 def latest_summary(database_url: str, analysis_id: int) -> Optional[dict]:
@@ -72,7 +69,7 @@ def summarize_analysis(database_url: str, client: GeminiClient, analysis_id: int
         text, reason, latency_ms = runner.ask_gemini(client, SYSTEM_INSTRUCTION, build_prompt(payload_json))
         attempts = 1
         if text is not None:
-            text = limit_words(text)
+            text = cut_summary(text)  # keeps the counts line whole (FR-19)
 
     # 3. Store the result (or the failure) and answer.
     with _database(database_url) as connection:

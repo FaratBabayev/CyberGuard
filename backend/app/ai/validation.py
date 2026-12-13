@@ -12,16 +12,23 @@ Explanation (FR-18)
   E5  no username of this analysis (privacy; also catches prompt injection that echoes data)
   E6  a severity named in the text equals the incident's stored severity
   E7  plain text: no Markdown symbols (# ` | *) after "**" bold markers are removed
+
+Summary (FR-19)
+  S1  the first line is exactly "Incidents: Critical N, High N, Medium N, Low N." and the numbers
+      equal the counts in the database (checked before cutting)
+  S2  at most 150 words (checked after cut_summary, which never cuts the first line)
+  S3  = E4 (no full IP or e-mail)   S4 = E5 (no username)   S5 = E7 (no Markdown)
 """
 import ipaddress
 import re
-from typing import Iterable, List
+from typing import Dict, Iterable, List
 
 from backend.app.ai.sanitizer import _EMAIL, _IPV4, _IPV6_CANDIDATE, _username_pattern
 
 HEADINGS = ("Why this may be suspicious:", "Possible risks:", "Investigation steps:")
 EXPLANATION_MIN_WORDS = 20
 EXPLANATION_MAX_WORDS = 220
+SUMMARY_MAX_WORDS = 150
 SEVERITY_WORDS = ("low", "medium", "high", "critical")
 
 _NUMBERED_STEP = re.compile(r"^\s*\d+[.)]\s+\S", re.MULTILINE)
@@ -94,4 +101,45 @@ def explanation_problems(text: str, severity: str, usernames: Iterable[str] = ()
             break
     if _MARKDOWN.search(text):
         problems.append("E7")
+    return problems
+
+
+# --- Summary (FR-19) ---
+
+def counts_line(counts: Dict[str, int]) -> str:
+    """The required first line of a summary, from the database counts."""
+    return (f"Incidents: Critical {counts.get('Critical', 0)}, High {counts.get('High', 0)}, "
+            f"Medium {counts.get('Medium', 0)}, Low {counts.get('Low', 0)}.")
+
+
+def first_line(text: str) -> str:
+    for line in text.strip().splitlines():
+        if line.strip():
+            return line.strip()
+    return ""
+
+
+def cut_summary(text: str, limit: int = SUMMARY_MAX_WORDS) -> str:
+    """Cut a long summary to `limit` words. The first line (the counts line) is never cut;
+    only the text after it is shortened, ending with "…"."""
+    text = text.strip()
+    if word_count(text) <= limit:
+        return text
+    head, _, rest = text.partition("\n")
+    budget = limit - word_count(head) - 1  # one word is kept for the "…"
+    if budget <= 0:
+        return head
+    return head + "\n" + " ".join(rest.split()[:budget]).rstrip(",;:") + " …"
+
+
+def summary_problems(text: str, counts: Dict[str, int], usernames: Iterable[str] = ()) -> List[str]:
+    """Rule codes the (already cut) summary breaks; [] when it may be stored and shown."""
+    problems = []
+    if first_line(text) != counts_line(counts):
+        problems.append("S1")
+    if word_count(text) > SUMMARY_MAX_WORDS:
+        problems.append("S2")
+    problems += privacy_problems(text, usernames, ("S3", "S4"))
+    if _MARKDOWN.search(text):
+        problems.append("S5")
     return problems
