@@ -3,7 +3,12 @@
 FR-22   A Critical incident is created        -> once per incident ID (FR-28b)
 FR-26   5 unhandled HTTP 500 errors in 5 min  -> at most once per 10 minutes (FR-28a)
 FR-27   3 AI requests in a row fail/time out  -> at most once per 10 minutes (FR-28a)
+M1-M6   metric thresholds (monitoring/)       -> at most once per 10 minutes per metric, then [RESOLVED]
 (FR-25, the backend being down, is detected by monitoring/health_checker.py.)
+
+Every message says: category, metric or rule, value, threshold, and the runbook section
+(RUNBOOK.md), for example
+    [ALERT][SYSTEM] M2 5xx error rate = 62 % (threshold > 5 %, last 5 min). Runbook: RUNBOOK.md#rb-02
 
 Sending runs in a background thread, so a slow Telegram never slows down an upload or an
 error response. Alerting problems are logged and never break the request (tests turn the
@@ -18,7 +23,10 @@ from typing import Callable, Deque, Iterable, Optional, Tuple
 
 from backend.app.alerts.cooldown import Cooldown
 from backend.app.db import connect
+from backend.app.monitoring.thresholds import EVENT_RUNBOOKS, format_value
 from backend.app.repositories import alerts_repo, incidents_repo
+
+RUNBOOK = "RUNBOOK.md"
 
 logger = logging.getLogger("cyberguard.alerts")
 
@@ -36,19 +44,40 @@ def _utc_text(moment: Optional[datetime]) -> str:
 
 
 def critical_incident_message(incident: dict) -> str:
-    return (f"[ALERT] CRITICAL incident #{incident['id']}: {incident['incident_type']} detected at "
-            f"{_utc_text(incident['created_at'])}. Analysis ID: {incident['analysis_id']}. "
-            f"Severity: {incident['severity']}. Review the dashboard for evidence.")
+    if incident["incident_type"] == "LOGIN_SUCCESS_AFTER_FAILURES":
+        rule = "always Critical (FR-06d: successful login after failures)"
+    else:
+        rule = f"peak count {incident['peak_count']} (threshold >= 50, FR-09a)"
+    return (f"[ALERT][BUSINESS] FR-22 Critical incident #{incident['id']} "
+            f"{incident['incident_type']} = {rule}. Severity: {incident['severity']}. "
+            f"Detected {_utc_text(incident['created_at'])}. Analysis ID: {incident['analysis_id']}. "
+            f"Runbook: {RUNBOOK}#{EVENT_RUNBOOKS['CRITICAL_INCIDENT']}")
 
 
 def server_errors_message(count: int, error_type: str, endpoint: str) -> str:
-    return (f"[ERROR] CyberGuard backend: {count} errors in the last 5 minutes "
-            f"(latest: {error_type} in {endpoint}).")
+    return (f"[ALERT][SYSTEM] FR-26 unhandled HTTP 500 errors = {count} in 5 min "
+            f"(threshold >= {SERVER_ERROR_LIMIT}; latest: {error_type} in {endpoint}). "
+            f"Runbook: {RUNBOOK}#{EVENT_RUNBOOKS['HTTP_500_BURST']}")
 
 
 def ai_failures_message(count: int, last_error: str) -> str:
-    return (f"[WARNING] Gemini AI requests failed {count} times in a row "
-            f"(last error: {last_error}). Analyses still work without AI.")
+    return (f"[ALERT][AI] FR-27 Gemini failures in a row = {count} (threshold >= {AI_FAILURE_LIMIT}; "
+            f"last error: {last_error}). Analyses still work without AI. "
+            f"Runbook: {RUNBOOK}#{EVENT_RUNBOOKS['AI_FAILURES']}")
+
+
+def metric_message(item: dict, resolved: bool) -> str:
+    """Metric, value, threshold and runbook section (MONITORING.md). Used for breach and recovery."""
+    tag = "[RESOLVED]" if resolved else "[ALERT]"
+    value = format_value(item["value"], item["unit"]) if item["value"] is not None else "no data"
+    window = f", {item['window']}" if item.get("window") else ""
+    if resolved:
+        return (f"{tag}[{item['category']}] {item['id']} {item['name']} = {value} "
+                f"(threshold {item['comparator']} {format_value(item['threshold'], item['unit'])}"
+                f"{window}). Back under the threshold. Runbook: {item['runbook']}")
+    return (f"{tag}[{item['category']}] {item['id']} {item['name']} = {value} "
+            f"(threshold {item['comparator']} {format_value(item['threshold'], item['unit'])}"
+            f"{window}). Runbook: {item['runbook']}")
 
 
 class AlertService:
@@ -92,14 +121,47 @@ class AlertService:
 
         self._run(job)
 
-    def _record_history(self, alert_type: str, key: str) -> None:
+    def _record_history(self, alert_type: str, key: str, **details) -> None:
         if not self.database_url:
             return
         try:
             with connect(self.database_url) as connection:
-                alerts_repo.record_alert(connection, alert_type, key)
+                alerts_repo.record_alert(connection, alert_type, key, **details)
         except Exception as error:  # history only; the alert itself was sent
             logger.warning("Could not record alert history (%s)", type(error).__name__)
+
+    # --- M1-M6: metric thresholds (MONITORING.md) ---
+
+    def metric_breach(self, item: dict) -> None:
+        """Send [ALERT] once per metric per 10 minutes while it stays breached (FR-28a)."""
+        key = f"metric:{item['id']}"
+        if not self.cooldown.try_acquire(key):
+            logger.info("Alert %s suppressed (cooldown)", key)
+            return
+        text = metric_message(item, resolved=False)
+
+        def job():
+            if not self.sender.send_alert(text):
+                self.cooldown.release(key)
+                return
+            logger.warning("Metric alert sent: %s", item["id"])
+            self._record_history("METRIC_BREACH", key, metric=item["id"], value=item["value"],
+                                 threshold=item["threshold"], message=text)
+
+        self._run(job)
+
+    def metric_resolved(self, item: dict) -> None:
+        """One [RESOLVED] message when a breached metric is back under its threshold."""
+        key = f"metric:{item['id']}"
+        text = metric_message(item, resolved=True)
+
+        def job():
+            if self.sender.send_alert(text):
+                logger.info("Metric resolved: %s", item["id"])
+                self._record_history("METRIC_RESOLVED", key, metric=item["id"], value=item["value"],
+                                     threshold=item["threshold"], message=text)
+
+        self._run(job)
 
     # --- FR-22 + FR-28b: Critical incidents ---
 

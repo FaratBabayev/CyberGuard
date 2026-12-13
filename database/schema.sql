@@ -107,12 +107,27 @@ CREATE INDEX IF NOT EXISTS ai_outputs_created ON ai_outputs (created_at);
 CREATE TABLE IF NOT EXISTS sent_alerts (
     id          BIGSERIAL PRIMARY KEY,
     alert_type  TEXT NOT NULL
-                CHECK (alert_type IN ('CRITICAL_INCIDENT', 'HTTP_500_BURST',
-                                      'AI_FAILURES', 'BACKEND_DOWN')),
-    alert_key   TEXT NOT NULL,           -- for example "incident:42" or "http_500_burst"
+                CHECK (alert_type IN ('CRITICAL_INCIDENT', 'HTTP_500_BURST', 'AI_FAILURES',
+                                      'BACKEND_DOWN', 'METRIC_BREACH', 'METRIC_RESOLVED')),
+    alert_key   TEXT NOT NULL,           -- for example "incident:42", "metric:M2"
     incident_id BIGINT REFERENCES incidents (id) ON DELETE SET NULL,
+    metric      TEXT,                    -- M1..M6 for metric alerts (MONITORING.md)
+    value       DOUBLE PRECISION,
+    threshold   DOUBLE PRECISION,
+    message     TEXT,                    -- the text that was sent (never log content)
     sent_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Upgrade path for databases created before metric alerts (MONITORING.md): the CHECK on
+-- alert_type is replaced by name, and the new columns are added.
+ALTER TABLE sent_alerts ADD COLUMN IF NOT EXISTS metric TEXT;
+ALTER TABLE sent_alerts ADD COLUMN IF NOT EXISTS value DOUBLE PRECISION;
+ALTER TABLE sent_alerts ADD COLUMN IF NOT EXISTS threshold DOUBLE PRECISION;
+ALTER TABLE sent_alerts ADD COLUMN IF NOT EXISTS message TEXT;
+ALTER TABLE sent_alerts DROP CONSTRAINT IF EXISTS sent_alerts_alert_type_check;
+ALTER TABLE sent_alerts ADD CONSTRAINT sent_alerts_alert_type_check
+    CHECK (alert_type IN ('CRITICAL_INCIDENT', 'HTTP_500_BURST', 'AI_FAILURES',
+                          'BACKEND_DOWN', 'METRIC_BREACH', 'METRIC_RESOLVED'));
 
 -- FR-28b: at most one Critical alert per incident. The database enforces this too.
 CREATE UNIQUE INDEX IF NOT EXISTS sent_alerts_one_critical_per_incident

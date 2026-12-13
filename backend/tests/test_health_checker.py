@@ -75,7 +75,7 @@ def test_two_failures_send_nothing_three_send_an_alert():
     checker.run_once()
     assert len(sender.messages) == 1
     assert sender.messages[0].startswith(
-        "[ALERT] CyberGuard backend is not responding: 3 failed health checks since 2026-12-07 10:00:00 UTC")
+        "[ALERT][SYSTEM] M3 failed health checks = 3 in a row (threshold >= 3; since 2026-12-07 10:00:00 UTC")
 
 
 def test_a_success_resets_the_count():
@@ -132,6 +132,7 @@ def test_recovery_message_after_an_alert():
         checker.run_once()
     backend.mode = "healthy"
     checker.run_once()
-    assert sender.messages[-1].startswith("[OK] CyberGuard backend is responding again")
+    assert sender.messages[-1].startswith("[RESOLVED][SYSTEM] M3 failed health checks = 0")
+    assert sender.messages[-1].endswith("Runbook: RUNBOOK.md#rb-03")
     checker.run_once()
     assert len(sender.messages) == 2  # no repeated "OK"

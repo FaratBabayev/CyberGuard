@@ -65,7 +65,7 @@ def test_full_journey_from_upload_to_dashboard(system):
 
     # 3. Telegram: one alert per Critical incident (FR-22), nothing for Low ones.
     assert len(sender.messages) == 2
-    assert all(message.startswith("[ALERT] CRITICAL incident #") for message in sender.messages)
+    assert all(message.startswith("[ALERT][BUSINESS] FR-22 Critical incident #") for message in sender.messages)
 
     # 4. Dashboard statistics add up (FR-12).
     stats = client.get("/api/v1/dashboard/stats").json()["data"]
@@ -109,4 +109,4 @@ def test_everything_keeps_working_when_ai_is_down(system):
     assert client.get(f"/api/v1/analyses/{auth['analysisId']}").status_code == 200
 
     # 2 Critical alerts + 1 warning for 3 AI failures in a row (FR-27).
-    assert [message.split()[0] for message in sender.messages] == ["[ALERT]", "[ALERT]", "[WARNING]"]
+    assert [message.split()[0] for message in sender.messages] == ["[ALERT][BUSINESS]", "[ALERT][BUSINESS]", "[ALERT][AI]"]

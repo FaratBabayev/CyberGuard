@@ -82,8 +82,9 @@ class HealthChecker:
         healthy, reason = self.check()
         if healthy:
             if self.alert_active:
-                self.sender.send_alert(f"[OK] CyberGuard backend is responding again "
-                                       f"(down since {_utc_text(self.first_failure_at)}).")
+                self.sender.send_alert(f"[RESOLVED][SYSTEM] M3 failed health checks = 0 (threshold >= "
+                                       f"{FAILURES_BEFORE_ALERT}). Backend responding again, down since "
+                                       f"{_utc_text(self.first_failure_at)}. Runbook: RUNBOOK.md#rb-03")
                 logger.info("Backend recovered")
             elif self.failures_in_a_row:
                 logger.info("Backend healthy again after %d failed check(s)", self.failures_in_a_row)
@@ -99,9 +100,9 @@ class HealthChecker:
         logger.warning("Health check failed (%d in a row): %s", self.failures_in_a_row, reason)
 
         if self.failures_in_a_row >= FAILURES_BEFORE_ALERT and self._may_alert():
-            message = (f"[ALERT] CyberGuard backend is not responding: {self.failures_in_a_row} "
-                       f"failed health checks since {_utc_text(self.first_failure_at)} "
-                       f"(last: {reason}).")
+            message = (f"[ALERT][SYSTEM] M3 failed health checks = {self.failures_in_a_row} in a row "
+                       f"(threshold >= {FAILURES_BEFORE_ALERT}; since {_utc_text(self.first_failure_at)}; "
+                       f"last: {reason}). Runbook: RUNBOOK.md#rb-03")
             if self.sender.send_alert(message):
                 self.alert_active = True
                 self._last_alert_clock = self._clock()

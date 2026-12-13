@@ -75,7 +75,8 @@ def test_each_new_critical_incident_sends_one_alert_with_the_required_fields(db_
     assert len(result["criticalIncidentIds"]) == 2
     assert len(sender.messages) == 2  # two Critical incidents in the same minute -> two alerts
     for incident_id, message in zip(sorted(result["criticalIncidentIds"]), sorted(sender.messages)):
-        assert message.startswith(f"[ALERT] CRITICAL incident #{incident_id}:")
+        assert message.startswith(f"[ALERT][BUSINESS] FR-22 Critical incident #{incident_id} ")
+        assert "Runbook: RUNBOOK.md#rb-07" in message
         assert f"Analysis ID: {result['analysisId']}" in message
         assert "Severity: Critical" in message
         assert " UTC" in message  # detection time
@@ -149,9 +150,10 @@ def test_four_500_errors_send_nothing_five_send_one_alert(db_url, tmp_path):
     assert sender.messages == []
 
     client.get("/api/v1/test-boom")
-    assert sender.messages == [
-        "[ERROR] CyberGuard backend: 5 errors in the last 5 minutes "
-        "(latest: RuntimeError in /api/v1/test-boom)."]
+    assert len(sender.messages) == 1
+    assert sender.messages[0].startswith(
+        "[ALERT][SYSTEM] FR-26 unhandled HTTP 500 errors = 5 in 5 min (threshold >= 5; "
+        "latest: RuntimeError in /api/v1/test-boom). Runbook: RUNBOOK.md#rb-08")
 
     client.get("/api/v1/test-boom")  # 6th error: within the 10-minute cooldown
     assert len(sender.messages) == 1
@@ -201,9 +203,11 @@ def test_three_ai_failures_in_a_row_send_one_alert(db_url, tmp_path):
         assert response.json()["data"]["explanation"]["source"] == "fallback"
     assert sender.messages == []
     client.post(f"/api/v1/incidents/{incident_id}/explanation")
-    assert sender.messages == [
-        "[WARNING] Gemini AI requests failed 3 times in a row "
-        "(last error: timeout: no answer within 20 seconds). Analyses still work without AI."]
+    assert len(sender.messages) == 1
+    assert sender.messages[0].startswith(
+        "[ALERT][AI] FR-27 Gemini failures in a row = 3 (threshold >= 3; "
+        "last error: timeout: no answer within 20 seconds). Analyses still work without AI. "
+        "Runbook: RUNBOOK.md#rb-09")
 
     client.post(f"/api/v1/incidents/{incident_id}/explanation")  # 4th: within cooldown
     assert len(sender.messages) == 1
