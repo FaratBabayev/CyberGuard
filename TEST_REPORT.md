@@ -124,7 +124,7 @@ These cannot run in the automated tests, because they need personal keys or a se
 | L3 | Telegram Critical alerts (FR-22, FR-28b) | `.env` with the bot token and chat ID; upload `samples/auth_sample.log` | 2 `[ALERT][BUSINESS] FR-22 Critical incident #…` messages in Telegram, no repeats | Passed 2026-12-14: Critical alerts arrived in Telegram after the upload (message count not recorded) |
 | L4 | Health checker (FR-25, M3, FR-28a) | Checker on a second computer (`--url http://<IP>:8001/health`); stop the backend for about 4 minutes, then start it | `[ALERT][SYSTEM] M3 failed health checks = 3 …` after 3 failed checks, `[RESOLVED][SYSTEM] M3 …` after the restart | Passed 2026-12-14: "Backend-down alert sent" (Telegram) after 3 failed checks; 2 failed checks did not alert; "Backend recovered" after the restart |
 | L5 | AI failure alert (FR-27) | Set a wrong `GEMINI_API_KEY`, restart, click **Explain with AI** 3 times | Each time the labelled fallback badge "Fallback (AI unavailable)" with the reason; after 3 failures in a row, Telegram `[ALERT][AI] FR-27 Gemini failures in a row = 3 …` | |
-| L6 | Other browsers | Firefox and Edge, sections 2, 5 and 7 of `frontend/MANUAL_TEST_CHECKLIST.md` | Same behaviour as in Chromium | |
+| L11 | Other browsers | Firefox and Edge, sections 2, 5 and 7 of `frontend/MANUAL_TEST_CHECKLIST.md` | Same behaviour as in Chromium | |
 
 ## 7. Out of scope
 
