@@ -199,3 +199,10 @@ def test_severity_chart_is_built_without_innerhtml_or_inline_styles():
     assert "fill.style.width" in dashboard and "innerHTML" not in dashboard
     index = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
     assert 'id="severity-chart"' in index and "style=" not in index.split('id="severity-chart"')[1][:80]
+
+
+def test_incident_page_shows_who_changed_the_status():
+    """Audit line (SEC-03): the page shows who last changed the status, also right after a save."""
+    source = (FRONTEND_DIR / "js" / "incident-detail.js").read_text(encoding="utf-8")
+    assert 'if (incident.statusChangedBy) addField(fields, "Status changed by", incident.statusChangedBy);' in source
+    assert "statusChangedBy: response.data.statusChangedBy" in source

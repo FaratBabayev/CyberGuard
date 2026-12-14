@@ -81,7 +81,7 @@ Create the users first (setup step 6 in `README.md`). The server is the real che
 | # | Step | Expected |
 |---|---|---|
 | 5.1 | Open the Critical "Failed login burst from 203.0.113.77" | Peak count 52, Evidence count 52, time window, source IP. Evidence table with Previous/Next if more than one page. |
-| 5.2 | Change status to **Investigating** → Save | Green "Incident status updated." Badge and "Last status change" update. |
+| 5.2 | Change status to **Investigating** → Save | Green "Incident status updated." Badge, "Last status change" and "Status changed by" (your username) update. |
 | 5.3 | Reload the page | Status is still Investigating. |
 | 5.4 | Back on the dashboard | Incidents by status: Open 4, Investigating 1. |
 | 5.5 | Open `incident.html?id=99999` | Red message: incident not found. |

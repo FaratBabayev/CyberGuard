@@ -78,8 +78,8 @@ Each functional requirement from the project proposal, where it is implemented a
 | MON-4 | Metrics endpoint and System health panel on the dashboard | Should | `routes/monitoring.py`, `frontend/js/monitoring.js`, `frontend/index.html` | `test_monitoring_api.py`, `test_authorization.py` (MATRIX), `test_frontend.py` | Done |
 | MON-5 | Runbook with a section per alert, real triggers or "tests only" | Must | `RUNBOOK.md`, `MONITORING.md` | `test_monitoring_docs.py` (every anchor in code exists in the runbook) | Done |
 | MON-6 | Request helper for the live M2 trigger (password typed, never an argument) | Should | `scripts/send_requests.py` | `test_send_requests.py` | Done |
-| AI-6 | AI evaluation: test set, script, numbers in AI_EVALUATION.md | Should | `evaluation/`, `scripts/evaluate_ai.py`, `AI_EVALUATION.md` | `test_ai_evaluation.py`; real-Gemini section still to be filled in by the team | Done — real run open |
-| DOC-1 | Use cases, AI design, disclosure draft, presentation outline | Should | `USE_CASES.md`, `AI_DESIGN.md`, `AI_USE_DISCLOSURE.md` (draft), `PRESENTATION_OUTLINE.md` | manual review | Done — team completes the disclosure |
+| AI-6 | AI evaluation: test set, script, numbers in AI_EVALUATION.md | Should | `evaluation/`, `scripts/evaluate_ai.py`, `AI_EVALUATION.md` | `test_ai_evaluation.py`; real Gemini run on 2026-12-14 (Elgun Atayev, gemini-3.5-flash-lite) recorded in AI_EVALUATION.md; p95 latency 10057 ms misses the 8000 ms target | Done |
+| DOC-1 | Use cases, AI design, AI use disclosure, presentation outline | Should | `USE_CASES.md`, `AI_DESIGN.md`, `AI_USE_DISCLOSURE.md`, `PRESENTATION_OUTLINE.md` | manual review | Done |
 | FR-29 | Secrets from environment / `.env` only; never in frontend, committed files or logs | Must | `config.py`, `.env.example` (secrets empty), `.gitignore`, `scripts/security_check.py` | `test_security.py` (scanner on the project and on planted secrets), `test_config.py`, `test_alerts.py` / `test_ai_fallback.py` (token and key never in logs) | Done |
 
 ## Security additions (rubric: login and roles checked on the server)

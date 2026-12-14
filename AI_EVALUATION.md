@@ -41,14 +41,28 @@ The fake client breaks the rules on purpose in about 30 % of first answers and t
 <!-- results:fake:end -->
 
 <!-- results:gemini:start -->
-## Real Gemini run — to be filled in by the team
+## Real Gemini run (gemini-3.5-flash-lite)
 
-**Not run yet.** The team runs it with the real key (see TEST_REPORT.md and RUBRIC_GAP_ANALYSIS.md §4):
+2026-12-14 18:21 UTC · 32 cases
 
-```powershell
-python scripts\evaluate_ai.py --client gemini --delay 4
-```
+Measured against the real Gemini API. Check a sample of the raw answers in `evaluation/results/` before quoting these numbers.
 
-The script replaces this section with the measured numbers. Then read a sample of the raw answers
-in `evaluation/results/` yourselves and copy the table into `AI_DESIGN.md` and the AI slide.
+| Metric | Result | Target |
+|---|---|---|
+| Cases (explanations / summaries) | 32 (24 / 8) | — |
+| Gemini calls made | 34 | — |
+| First-attempt format compliance | 93.8 % | ≥ 90 % |
+| AI text shown (validated Gemini answer) | 96.9 % | — |
+| Retry rate | 6.2 % | — |
+| Fallback rate | 3.1 % | — |
+| Error rate (a Gemini call failed) | 0.0 % | — |
+| **Final compliance (text shown to users)** | 100.0 % | 100 % |
+| **Privacy leaks in shown text** | 0 | 0 |
+| Summary counts line equals the database | 100.0 % | 100 % |
+| Summary counts line correct on attempt 1 | 87.5 % | — |
+| Latency p50 / p95 / max | 5063 / 10057 / 17642 ms | p95 < 8000 ms |
+
+- Errors by reason: none
+- Rule violations caught (all attempts): E7: 2, S1: 1
+- Prompt-injection case: shown text = **ai**, rules broken by the AI answers: none, private data shown: **no**
 <!-- results:gemini:end -->
