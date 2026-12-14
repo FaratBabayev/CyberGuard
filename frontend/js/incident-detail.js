@@ -38,6 +38,7 @@ function showIncident(incident) {
   }
   addField(fields, "Detected", formatDate(incident.createdAt));
   addField(fields, "Last status change", formatDate(incident.updatedAt));
+  if (incident.statusChangedBy) addField(fields, "Status changed by", incident.statusChangedBy);
 
   byId("status-select").value = incident.status;
   byId("incident-section").hidden = false;
@@ -105,8 +106,13 @@ byId("status-form").addEventListener("submit", async (event) => {
   try {
     const response = await api.updateIncidentStatus(incidentId, byId("status-select").value);
     showMessage(message, "success", response.message);
-    // Keep everything already shown; only the status and its time changed.
-    loadedIncident = { ...loadedIncident, status: response.data.status, updatedAt: response.data.updatedAt };
+    // Keep everything already shown; only the status, its time and who changed it.
+    loadedIncident = {
+      ...loadedIncident,
+      status: response.data.status,
+      updatedAt: response.data.updatedAt,
+      statusChangedBy: response.data.statusChangedBy,
+    };
     showIncident(loadedIncident);
   } catch (error) {
     showError(message, error);
