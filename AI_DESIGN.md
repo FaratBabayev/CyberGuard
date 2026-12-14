@@ -80,5 +80,8 @@ and the fallback is shown. The case is in AI_EVALUATION.md.
   form, privacy and severity match, not the truth of the reasoning. Users are told to check against the evidence.
 - The evaluation set is 32 cases, built from the sample logs and synthetic incidents. It is small and is not a
   statistical claim about Gemini in general.
-- The fake client used offline only proves that the checks and the fallback work; the real-Gemini numbers are
-  filled in by the team (AI_EVALUATION.md, placeholder section).
+- The fake client used offline only proves that the checks and the fallback work. The real-Gemini run
+  (2026-12-14, gemini-3.5-flash-lite) is recorded in AI_EVALUATION.md. It met the compliance and privacy
+  targets, but p95 latency was 10057 ms, which misses the 8000 ms target. This is handled, not solved: the
+  20 s timeout caps each request, one retry runs only when time is left, a failure shows the labelled
+  fallback, and M5 (AI p95 latency above 8000 ms) sends a Telegram alert if slow answers continue.
