@@ -62,7 +62,7 @@ actors are analysts (upload, change status, ask AI) and viewers (read only).
   2. Read the title, window, count, masked source IP, endpoint or component, and the evidence lines
      (the raw text is shown as text, escaped).
   3. Change the status to Open, Investigating or Resolved and save.
-  4. The audit line shows "status changed by <name>".
+  4. The incident shows a "Status changed by" line with the analyst's username.
 - **Error / alternative paths:**
   - Viewer sees the status control hidden, and the server refuses a direct call with 403 `FORBIDDEN`.
   - Unknown incident → 404 `NOT_FOUND`.

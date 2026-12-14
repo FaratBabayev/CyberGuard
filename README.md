@@ -270,7 +270,7 @@ About 8 minutes. Before the demo: empty database (`TRUNCATE analyses RESTART IDE
 | [USE_CASES.md](USE_CASES.md) | Six use cases with the demo step that shows each |
 | [AI_DESIGN.md](AI_DESIGN.md) | Why and how the AI is used: sanitizer, output rules, retry, fallback |
 | [AI_EVALUATION.md](AI_EVALUATION.md) | Measured AI output quality on a 32-case test set |
-| [AI_USE_DISCLOSURE.md](AI_USE_DISCLOSURE.md) | How AI tools were used to build the project (draft for the team to complete) |
+| [AI_USE_DISCLOSURE.md](AI_USE_DISCLOSURE.md) | How AI tools were used to build the project |
 | [MONITORING.md](MONITORING.md) | The six metrics, thresholds, reasons and alert flow |
 | [RUNBOOK.md](RUNBOOK.md) | What to do for each alert (RB-01 to RB-09) and how to trigger it live |
 | [PRESENTATION_OUTLINE.md](PRESENTATION_OUTLINE.md) | The 10-minute talk: who speaks when, and which demo proves each claim |
