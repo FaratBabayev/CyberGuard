@@ -21,9 +21,8 @@ CSCI 3509 Introduction to Software Engineering, ADA University — team Digital 
 7. [Run and test each part](#run-and-test-each-part)
 8. [API](#api)
 9. [Security and privacy](#security-and-privacy)
-10. [Demo script](#demo-script)
-11. [Known limitations](#known-limitations)
-12. [Documents](#documents)
+10. [Known limitations](#known-limitations)
+11. [Documents](#documents)
 
 ## Features
 
@@ -228,20 +227,6 @@ Severity by the largest number of events in one window (FR-09a): **5–9 Low, 10
 - **Errors:** users see a generic message; details and stack traces go to the log only.
 - Full checklist with evidence: [TEST_REPORT.md](TEST_REPORT.md).
 
-## Demo script
-
-About 8 minutes. Before the demo: empty database (`TRUNCATE analyses RESTART IDENTITY CASCADE;`), backend running, health checker running on the second laptop, Telegram group open on a phone.
-
-1. **Farat:** open the dashboard, show the empty state and the phone layout (developer tools, 360 px).
-2. **Elgun:** upload a `.pdf` → rejected with a reason. Upload `samples/mixed_with_invalid_lines.log` → 6 parsed, 6 skipped with line numbers.
-3. **Elgun:** upload `samples/auth_sample.log` → 3 incidents (2 Critical). Explain the rules and severity levels.
-4. **Farid:** show the 2 Telegram Critical alerts that just arrived.
-5. **Farat:** open the Critical "Failed login burst" incident: evidence, peak count, change status to Investigating; the dashboard updates.
-6. **Farid:** click **Explain with AI**, then **Summarize with AI** on the analysis page. Explain what is (and is not) sent to Gemini.
-7. **Farat:** upload `samples/xss_test.log` and open its incident: the `<script>` usernames are shown as text.
-8. **Farid:** stop the backend → after 3 failed checks the health checker sends `[ALERT]`; restart → `[OK]`.
-9. **All:** run `python -m pytest` and `python scripts\security_check.py`.
-
 ## Known limitations
 
 - **Upload spooling.** The 5 MB limit is enforced while the file is read. If the `Content-Length` header is missing or wrong, the framework may write the whole request to a temporary file before the limit stops it; that file is still deleted.
@@ -273,4 +258,3 @@ About 8 minutes. Before the demo: empty database (`TRUNCATE analyses RESTART IDE
 | [AI_USE_DISCLOSURE.md](AI_USE_DISCLOSURE.md) | How AI tools were used to build the project |
 | [MONITORING.md](MONITORING.md) | The six metrics, thresholds, reasons and alert flow |
 | [RUNBOOK.md](RUNBOOK.md) | What to do for each alert (RB-01 to RB-09) and how to trigger it live |
-| [PRESENTATION_OUTLINE.md](PRESENTATION_OUTLINE.md) | The 10-minute talk: who speaks when, and which demo proves each claim |

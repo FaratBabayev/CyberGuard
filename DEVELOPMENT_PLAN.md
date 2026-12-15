@@ -19,7 +19,7 @@ This is the final version of the development plan. The first draft is kept in `I
 | 4 | Log parsing | Elgun | Three formats, skipped-line reporting, events stored in one transaction, sample files | FR-03, FR-04, FR-05, FR-15 | Done |
 | 5 | Detection rules | Elgun | Four rules with inclusive sliding windows, severity levels, normalization, incidents with evidence | FR-06a–FR-09b | Done |
 | 6 | Incidents, statistics, history | Elgun | Incident list/filters/details/status, dashboard statistics, analysis history | FR-10–FR-13, FR-17 | Done |
-| 7 | Frontend | Farat (Elgun: serving) | Dashboard, upload, incident and history pages; responsive; XSS-safe; served by FastAPI | FR-01, FR-10–FR-14, FR-17 | Done |
+| 7 | Frontend | Farat | Dashboard, upload, incident and history pages; responsive; XSS-safe; served by FastAPI | FR-01, FR-10–FR-14, FR-17 | Done |
 | 8 | Frontend/backend integration | Farid, Farat | End-to-end API journeys, page/API field contract, manual checklist, XSS sample | FR-10–FR-17 | Done |
 | 9 | Gemini AI | Farid (Elgun: storage, endpoints; Farat: AI panels) | Sanitized payloads, explanations, summaries, 20 s timeout, "AI unavailable" handling | FR-18–FR-21 | Done — live check by the team |
 | 10 | Telegram alerts and monitoring | Farid (Elgun: alert storage, hooks) | Critical / HTTP 500 / AI-failure alerts, 10-minute cooldown, once per incident, separate health checker | FR-22, FR-25–FR-28b | Done — live check by the team |
@@ -68,9 +68,3 @@ This is the final version of the development plan. The first draft is kept in `I
 | Wrong commit messages and unrelated file changes on a branch | Reset to the last good commit and repeated the commits; the changed-file list is checked before each commit |
 | AI failure records were lost when the error rolled back the transaction | The failure is saved before the 503 error is raised (found by a test in Phase 9) |
 | Rare test deadlock from background alert threads | Tests run alert jobs immediately (Phase 11) |
-
-## Remaining before the demo
-
-- Each member runs `python -m pytest` and fills in their row in `TEST_REPORT.md`.
-- Live checks with the real services: Gemini (FR-18, FR-19), Telegram (FR-22) and the health checker on a second computer (FR-25). Record results and screenshots in `TEST_REPORT.md`.
-- Rehearse the demo script in `README.md`.
